@@ -56,11 +56,13 @@ class DirectLunchTests(unittest.TestCase):
             '<h3>DAGENS KÖTT</h3>'
             '<p>Måndag: Gryta</p><p>Tisdag: Stroganoff</p><p>Onsdag: Lasagne</p>'
             '<p>Macktossda: Enchiladas</p><p>Fredag: Pluma</p>'
+            '<p>Sallad, smör och bröd samt kaffe ingår.</p>'
             '<p>MED RESERVATION FÖR ÄNDRING</p><p>FIKA</p></main>'
         )
         menu = extract_stora_holm_menu(html, 49)
         self.assertIn('VECKANS SOPPA\nRostad grönkålssoppa', menu)
         self.assertIn('Torsdag: Enchiladas', menu)
+        self.assertNotIn('Sallad, smör', menu)
         self.assertNotIn('FIKA', menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
             extract_stora_holm_menu(html, 50)
@@ -77,6 +79,7 @@ class DirectLunchTests(unittest.TestCase):
         menu = extract_star_bowling_menu(html, 49)
         self.assertIn('Koreansk karré', menu)
         self.assertIn('Nudelwok med halloumi', menu)
+        self.assertIn('Pasta: Biff i pesto', menu)
         self.assertNotIn('Pannkakor', menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
             extract_star_bowling_menu(html.replace('vecka 49', 'vecka 48'), 49)

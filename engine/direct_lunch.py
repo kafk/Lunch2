@@ -74,6 +74,9 @@ def extract_stora_holm_menu(html, week_number):
 
     menu = text[heading.start():heading.end() + end.start()].strip()
     menu = re.sub(r'(?im)^Macktossda\s*:', 'Torsdag:', menu)
+    service = re.search(r'(?im)^\s*Sallad,\s*smör\b', menu)
+    if service:
+        menu = menu[:service.start()].rstrip()
     for day in _DAYS:
         if not re.search(rf'(?im)^{re.escape(day)}\s*:', menu):
             raise ValueError(f'Stora Holm Säteris meny saknar {day.lower()}')
@@ -97,10 +100,27 @@ def extract_star_bowling_menu(html, week_number):
     end = next((index for index in range(start + 1, len(lines))
                 if lines[index].casefold() == 'varje vecka'), len(lines))
     menu_lines = [line for line in lines[start:end] if line]
+    category_names = {
+        'kött': 'Kött',
+        'fisk': 'Fisk',
+        'pasta': 'Pasta',
+        'vegetariskt': 'Vegetariskt',
+    }
     categories = {line.casefold() for line in menu_lines}
-    if not {'kött', 'fisk', 'pasta', 'vegetariskt'} <= categories:
+    if not category_names.keys() <= categories:
         raise ValueError('Star Bowlings dagsmeny saknar en eller flera rättskategorier')
-    return '\n'.join(menu_lines)
+
+    categorized_lines = []
+    category = None
+    for line in menu_lines:
+        if line.casefold() in category_names:
+            category = category_names[line.casefold()]
+            categorized_lines.append(line)
+        elif category:
+            categorized_lines.append(f'{category}: {line}')
+        else:
+            categorized_lines.append(line)
+    return '\n'.join(categorized_lines)
 
 
 def parse_sultan_menu(text, now):
