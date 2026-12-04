@@ -74,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.82'
+VERSION = '3.83'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -2052,10 +2052,14 @@ def _apify_saved_html(expected_url, session, reasons):
 
 def _scrape_saras(url, name, session):
     reasons = []
-    content = _apify_saved_html(saras.MENU_URL, session, reasons)
-    if content:
+    now = swedish_now()
+    for source_url in (saras.MENU_URL, saras.LEGACY_MENU_URL):
+        source_reasons = []
+        content = _apify_saved_html(source_url, session, source_reasons)
+        if not content:
+            reasons.extend(source_reasons)
+            continue
         try:
-            now = swedish_now()
             result = saras.parse_menu(content, now)
             result.update(
                 name=name, url=url, menu_source_url=saras.MENU_URL,
@@ -2064,8 +2068,8 @@ def _scrape_saras(url, name, session):
             )
             return result
         except ValueError as error:
-            reasons.append(str(error))
-    elif not reasons:
+            reasons.append(f'{source_url}: {error}')
+    if not reasons:
         reasons.append('Apify: token and task ID are not configured')
     if reasons:
         app.logger.warning('Saras Apify: %s', '; '.join(reasons))

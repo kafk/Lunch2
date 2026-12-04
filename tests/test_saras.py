@@ -84,7 +84,7 @@ class SarasTests(unittest.TestCase):
 
     def test_only_expected_sources_are_accepted(self):
         self.assertTrue(saras.is_saras(saras.MENU_URL))
-        self.assertTrue(saras.is_saras('https://sarashusmanskost.com/kolgruvegatan1/'))
+        self.assertTrue(saras.is_saras(saras.LEGACY_MENU_URL))
         self.assertTrue(saras.is_saras('https://www.kvartersmenyn.se/index.php/rest/16722'))
         self.assertFalse(saras.is_saras('https://evil.example/kolgruvegatan1/'))
         self.assertFalse(saras.is_saras('https://www.kvartersmenyn.se/index.php/rest/15855'))
@@ -103,6 +103,17 @@ class SarasTests(unittest.TestCase):
         self.assertEqual(result['source'], saras.MENU_SOURCE)
         self.assertEqual(result['menu_week'], 48)
         self.assertEqual(fetch.call_args.args[0], saras.MENU_URL)
+
+    def test_apify_legacy_url_is_used_when_current_path_is_missing(self):
+        import app
+        url = 'https://sarashusmanskost.com/ringon-lunch/'
+        with patch.object(app, '_apify_saved_html',
+                          side_effect=['', self.elementor_html.encode()]) as fetch, \
+                patch.object(app, 'swedish_now', return_value=self.now):
+            result = app._scrape_saras(url, 'Saras Husmanskost', Mock())
+        self.assertTrue(result['success'])
+        self.assertEqual(fetch.call_args_list[0].args[0], saras.MENU_URL)
+        self.assertEqual(fetch.call_args_list[1].args[0], saras.LEGACY_MENU_URL)
 
     def test_invalid_apify_html_does_not_succeed(self):
         import app

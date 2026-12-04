@@ -56,7 +56,7 @@ Expired image links require a fresh scheduled task run.
 The optional Kvartersmenyn provider reads the latest successful run of a
 separate `apify/website-content-crawler` task. It does not start paid runs
 from visitor requests. Configure the task with the Ferraris and Arya subdomain
-URLs and `https://sarashusmanskost.com/kolgruvegatan1/`, maximum depth 0,
+URLs and `https://sarashusmanskost.com/ringon-lunch/`, maximum depth 0,
 maximum 3 pages, Swedish residential proxy, HTML
 transformer `None`, and **Save HTML to key-value store**. Limit retries and
 session rotations, and set a run timeout and spending limit in Apify.
@@ -72,7 +72,8 @@ Costs depend on compute, residential proxy traffic and storage.
 Lunchdejt matches the exact restaurant URL and retrieves the saved HTML only
 from Apify. Saras’ current menu page uses Elementor containers; the parser
 requires the current ISO week, a recent modification date and five populated
-weekday sections.
+weekday sections. The previous `/kolgruvegatan1/` page path is also accepted
+for existing saved Apify runs.
 
 Saras is read from its own page, not Kvartersmenyn. The heading must explicitly
 identify the current ISO week, the page modification timestamp must be no more

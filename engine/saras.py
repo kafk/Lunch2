@@ -5,7 +5,8 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 
 
-MENU_URL = 'https://sarashusmanskost.com/kolgruvegatan1/'
+MENU_URL = 'https://sarashusmanskost.com/ringon-lunch/'
+LEGACY_MENU_URL = 'https://sarashusmanskost.com/kolgruvegatan1/'
 MENU_SOURCE = 'Apify HTML (Saras)'
 _DAYS = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
 _DAY_HEADINGS = ('h1', 'h2', 'h3', 'h4', 'h5', 'h6')
