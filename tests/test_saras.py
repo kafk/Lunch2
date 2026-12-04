@@ -20,6 +20,17 @@ class SarasTests(unittest.TestCase):
                       for day in ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'))
             + '</div><h2>Öppettider</h2><h3>Måndag</h3>'
         )
+        self.elementor_html = (
+            '<meta property="article:modified_time" content="2026-11-23T06:32:13+00:00">'
+            '<h2>Veckans matsedel v.48</h2>'
+            '<div class="elementor-element veckansmeny">'
+            + ''.join(
+                f'<div><h3>{day}:</h3><p>A: Första rätten {day}<br>'
+                f'B Andra rätten {day}</p></div>'
+                for day in ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
+            )
+            + '</div><h2>Öppettider</h2><h3>Måndag</h3>'
+        )
 
     def test_extracts_only_menu_and_all_days(self):
         result = saras.parse_menu(self.html, self.now, self.metadata)
@@ -28,6 +39,12 @@ class SarasTests(unittest.TestCase):
         self.assertEqual(result['menu'].count('\nFredag\n'), 1)
         self.assertNotIn('Öppettider', result['menu'])
         self.assertNotIn('vecka 47', result['menu'])
+
+    def test_extracts_new_elementor_menu_and_page_metadata(self):
+        result = saras.parse_menu(self.elementor_html, self.now)
+        self.assertIn('Måndag\nFörsta rätten Måndag\nAndra rätten Måndag', result['menu'])
+        self.assertEqual(result['menu'].count('\nFredag\n'), 1)
+        self.assertNotIn('Öppettider', result['menu'])
 
     def test_rejects_bad_week_and_ambiguous_headings(self):
         for html in (
@@ -67,46 +84,69 @@ class SarasTests(unittest.TestCase):
 
     def test_only_expected_sources_are_accepted(self):
         self.assertTrue(saras.is_saras(saras.MENU_URL))
+        self.assertTrue(saras.is_saras('https://sarashusmanskost.com/kolgruvegatan1/'))
         self.assertTrue(saras.is_saras('https://www.kvartersmenyn.se/index.php/rest/16722'))
         self.assertFalse(saras.is_saras('https://evil.example/kolgruvegatan1/'))
         self.assertFalse(saras.is_saras('https://www.kvartersmenyn.se/index.php/rest/15855'))
 
-    def test_apify_integration_and_original_url(self):
+    def test_direct_integration_and_original_url(self):
         with patch.dict(os.environ, {'FIREBASE_CREDENTIALS': '', 'FIREBASE_PROJECT_ID': '',
                                      'GOOGLE_APPLICATION_CREDENTIALS': '__test_no_credentials__.json'}):
             import app
-        url = 'https://www.kvartersmenyn.se/index.php/rest/16722'
-        def fetch_html(url, session, reasons, metadata):
-            metadata.update(self.metadata)
-            return self.html.encode()
-        with patch.object(app, '_apify_saved_html', side_effect=fetch_html) as fetch, \
-                patch.object(app, 'swedish_now', return_value=self.now):
-            result = app._scrape_saras(url, 'Saras Husmanskost', Mock())
+        url = 'https://sarashusmanskost.com/ringon-lunch/'
+        response = Mock(content=self.elementor_html.encode())
+        with patch.object(app, 'swedish_now', return_value=self.now):
+            result = app._scrape_saras(url, 'Saras Husmanskost', Mock(get=Mock(return_value=response)))
         self.assertTrue(result['success'])
         self.assertEqual(result['url'], url)
         self.assertEqual(result['menu_source_url'], saras.MENU_URL)
         self.assertEqual(result['source'], saras.MENU_SOURCE)
-        self.assertEqual(fetch.call_args.args[0], saras.MENU_URL)
+        self.assertEqual(result['menu_week'], 48)
 
-    def test_invalid_apify_html_does_not_succeed(self):
+    def test_invalid_direct_html_does_not_succeed(self):
         import app
-        with patch.object(app, '_apify_saved_html', return_value=self.html.replace('v.48', 'v.47')), \
-                patch.object(app, 'swedish_now', return_value=self.now):
-            self.assertIsNone(app._scrape_saras(saras.MENU_URL, 'Saras', Mock()))
+        response = Mock(content=self.elementor_html.replace('v.48', 'v.47').encode())
+        with patch.object(app, 'swedish_now', return_value=self.now), \
+                patch.object(app.requests, 'Session') as session_class:
+            session = session_class.return_value
+            session.get.return_value = response
+            self.assertIsNone(app._scrape_saras(saras.MENU_URL, 'Saras', session))
 
-    def test_dataset_metadata_is_matched_to_saras(self):
+    def test_direct_http_error_does_not_succeed(self):
+        import app
+        response = Mock(content=self.elementor_html.encode())
+        response.raise_for_status.side_effect = app.requests.RequestException('HTTP 503')
+        with patch.object(app, 'swedish_now', return_value=self.now):
+            self.assertIsNone(app._scrape_saras(
+                saras.MENU_URL, 'Saras', Mock(get=Mock(return_value=response))))
+
+    def test_actual_saras_dispatch_precedes_old_scraper(self):
+        import app
+        result = {'success': True, 'menu': 'test menu'}
+        with patch.object(app, '_scrape_saras', return_value=result) as scrape:
+            self.assertIs(app._scrape_url_raw(saras.MENU_URL, 'Saras Husmanskost'), result)
+        self.assertEqual(scrape.call_args.args[:2], (saras.MENU_URL, 'Saras Husmanskost'))
+
+    def test_old_saras_source_still_uses_direct_scraper(self):
+        import app
+        result = {'success': True, 'menu': 'test menu'}
+        old_url = 'https://sarashusmanskost.com/kolgruvegatan1/'
+        with patch.object(app, '_scrape_saras', return_value=result) as scrape:
+            self.assertIs(app._scrape_url_raw(old_url, 'Saras Kolgruvegatan'), result)
+        self.assertEqual(scrape.call_args.args[:2], (old_url, 'Saras Kolgruvegatan'))
+
+    def test_dataset_html_is_matched_to_expected_source(self):
         import app
         url = 'https://api.apify.com/v2/key-value-stores/store/records/html-123'
+        expected_url = 'https://ferrariskok.kvartersmenyn.se/'
         dataset = Mock(status_code=200, json=lambda: [
-            {'url': saras.MENU_URL, 'htmlUrl': url, 'metadata': self.metadata}])
+            {'url': expected_url, 'htmlUrl': url}])
         html = Mock(status_code=200, content=self.html.encode())
         session = Mock()
         session.get.side_effect = [dataset, html]
-        metadata = {}
         with patch.dict(os.environ, {'APIFY_API_TOKEN': 'test-token',
                                      'APIFY_KVARTERSMENYN_TASK_ID': 'test-task'}):
-            self.assertEqual(app._apify_saved_html(saras.MENU_URL, session, [], metadata), self.html.encode())
-        self.assertEqual(metadata, self.metadata)
+            self.assertEqual(app._apify_saved_html(expected_url, session, []), self.html.encode())
 
     def test_actual_saras_dispatch_precedes_old_scraper(self):
         import app
