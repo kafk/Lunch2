@@ -18,8 +18,8 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from engine import barrique, saras
 from engine.direct_lunch import (
-    direct_lunch_site, extract_stora_holm_menu, extract_star_bowling_menu, parse_sultan_menu,
-    validate_malins_week,
+    direct_lunch_site, extract_malins_menu, extract_stora_holm_menu, extract_star_bowling_menu,
+    parse_sultan_menu,
 )
 from engine.delissimo import HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url
 try:
@@ -74,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.78'
+VERSION = '3.79'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -3016,8 +3016,7 @@ def _scrape_url_raw(url, name, lang='sv'):
         now = swedish_now()
         if direct_site == 'malins':
             try:
-                validate_malins_week(response.text, now.isocalendar().week)
-                menu_text = format_menu_text(get_text_with_html_day_markers(soup))
+                menu_text = extract_malins_menu(response.text, now.isocalendar().week)
                 if len(menu_text) < 50:
                     raise ValueError('Malins Skafferis aktuella veckomeny saknar tillräckligt innehåll')
             except ValueError as error:

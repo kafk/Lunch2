@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from engine.direct_lunch import (
     direct_lunch_site, extract_stora_holm_menu, extract_star_bowling_menu, parse_sultan_menu,
-    validate_malins_week,
+    extract_malins_menu,
 )
 
 with patch.dict('os.environ', {
@@ -31,11 +31,23 @@ class DirectLunchTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(direct_lunch_site(url), expected)
 
-    def test_malins_requires_a_current_week_heading(self):
-        html = '<main><h2>Lunch v 49</h2><p>Tuesday: fish</p></main>'
-        validate_malins_week(html, 49)
+    def test_malins_extracts_the_current_week_without_page_footer(self):
+        html = (
+            '<div class="h24_collection"><h2>Lunch v 49</h2>'
+            '<h3>Måndag 30 november</h3><p>Stängt</p>'
+            '<h3>Tisdag 1 december</h3><p>Stekt sejfilé med potatis</p>'
+            '<h3>Onsdag 2 december</h3><p>Kycklinggryta med ris</p>'
+            '<h3>Torsdag 3 december</h3><p>Laxroulad med potatispuré</p>'
+            '<h3>Fredag 4 december</h3><p>Ugnsbakad karré med potatis</p>'
+            '<h3>Veckans vegetariska</h3><p>Gratinerad cannelloni</p>'
+            '<h3>Skafferiets plocksalladsbuffe</h3><p>Buffésallad</p></div>'
+        )
+        menu = extract_malins_menu(html, 49)
+        self.assertIn('Stekt sejfilé med potatis', menu)
+        self.assertIn('Veckans vegetariska', menu)
+        self.assertNotIn('Buffésallad', menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
-            validate_malins_week(html.replace('49', '48'), 49)
+            extract_malins_menu(html.replace('49', '48'), 49)
 
     def test_stora_holm_extracts_only_current_week_and_all_weekdays(self):
         html = (
@@ -154,9 +166,14 @@ Pris:155
                 'https://www.malins-skafferi.se/lunch-35617798',
                 'Malins Skafferi',
                 '<main><a href="/catering/lunchsallader">Lunchsallader</a>'
-                '<h2>Lunch v 49</h2><h3>Måndag 30 november</h3><p>Stängt</p>'
+                '<div class="h24_collection"><h2>Lunch v 49</h2>'
+                '<h3>Måndag 30 november</h3><p>Stängt</p>'
                 '<h3>Tisdag 1 december</h3><p>Stekt sejfilé med rödbetor och potatis</p>'
-                '<h3>Onsdag 2 december</h3><p>Kycklinggryta med ris</p></main>',
+                '<h3>Onsdag 2 december</h3><p>Kycklinggryta med ris</p>'
+                '<h3>Torsdag 3 december</h3><p>Fisk med potatis</p>'
+                '<h3>Fredag 4 december</h3><p>Kött med potatis</p>'
+                '<h3>Veckans vegetariska</h3><p>Gratinerad cannelloni</p>'
+                '<h3>Skafferiets plocksalladsbuffe</h3></div></main>',
                 None,
                 ('Stekt sejfilé', 'Kycklinggryta'),
             ),

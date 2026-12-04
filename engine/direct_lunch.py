@@ -32,16 +32,34 @@ def direct_lunch_site(url):
     return None
 
 
-def validate_malins_week(html, week_number):
+def extract_malins_menu(html, week_number):
     soup = BeautifulSoup(html, 'lxml')
     heading = next(
-        (node.get_text(' ', strip=True) for node in soup.find_all(['h1', 'h2', 'h3'])
+        (node for node in soup.find_all(['h1', 'h2', 'h3'])
          if re.fullmatch(r'Lunch\s+v\.?\s*\d{1,2}', node.get_text(' ', strip=True), re.I)),
         None,
     )
-    match = re.fullmatch(r'Lunch\s+v\.?\s*(\d{1,2})', heading or '', re.I)
+    match = re.fullmatch(r'Lunch\s+v\.?\s*(\d{1,2})', heading.get_text(' ', strip=True) if heading else '', re.I)
     if not match or int(match.group(1)) != week_number:
         raise ValueError('Malins Skafferis meny är inte märkt med aktuell vecka')
+
+    section = heading.find_parent(class_='h24_collection')
+    if not section:
+        raise ValueError('Malins Skafferis aktuella veckomeny saknar innehållssektion')
+    lines = [' '.join(line.split()) for line in section.get_text('\n', strip=True).splitlines()]
+    lines = [line for line in lines if line]
+    start = next((index for index, line in enumerate(lines) if line == heading.get_text(' ', strip=True)), None)
+    end = next(
+        (index for index in range((start or 0) + 1, len(lines))
+         if lines[index].casefold().startswith('skafferiets plocksalladsbuffe')),
+        None,
+    )
+    if start is None or end is None:
+        raise ValueError('Malins Skafferis aktuella veckomeny kunde inte avgränsas')
+    menu = lines[start:end]
+    if not all(re.search(rf'(?im)^{day}\b', '\n'.join(menu)) for day in _DAYS):
+        raise ValueError('Malins Skafferis meny saknar en eller flera vardagar')
+    return '\n'.join(menu)
 
 
 def extract_stora_holm_menu(html, week_number):
