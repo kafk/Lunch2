@@ -1,0 +1,149 @@
+import re
+from datetime import datetime, timedelta
+from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
+
+
+_WEEK = re.compile(r'Vecka\s*:\s*(\d{1,2})\b', re.IGNORECASE)
+_DATE_LINE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_DISH_LINE = re.compile(r'^\s*\d+\s*[-.)]\s*(.+?)\s*$')
+_DAYS = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
+
+
+def direct_lunch_site(url):
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if parsed.scheme not in ('http', 'https'):
+        return None
+
+    host = parsed.hostname.lower() if parsed.hostname else ''
+    path = parsed.path.rstrip('/')
+    if host in ('malins-skafferi.se', 'www.malins-skafferi.se') and path == '/lunch-35617798':
+        return 'malins'
+    if host in ('storaholmssateri.se', 'www.storaholmssateri.se') and path == '/kok-kafe':
+        return 'stora-holm'
+    if host in ('starbowling.se', 'www.starbowling.se') and path == '/lunch':
+        return 'star-bowling'
+    if host in ('sultangrill.se', 'www.sultangrill.se') and path == '/lunch.html':
+        return 'sultan-grill'
+    return None
+
+
+def validate_malins_week(html, week_number):
+    soup = BeautifulSoup(html, 'lxml')
+    heading = next(
+        (node.get_text(' ', strip=True) for node in soup.find_all(['h1', 'h2', 'h3'])
+         if re.fullmatch(r'Lunch\s+v\.?\s*\d{1,2}', node.get_text(' ', strip=True), re.I)),
+        None,
+    )
+    match = re.fullmatch(r'Lunch\s+v\.?\s*(\d{1,2})', heading or '', re.I)
+    if not match or int(match.group(1)) != week_number:
+        raise ValueError('Malins Skafferis meny är inte märkt med aktuell vecka')
+
+
+def extract_stora_holm_menu(html, week_number):
+    text = BeautifulSoup(html, 'lxml').get_text('\n', strip=True)
+    heading = re.search(r'(?im)^\s*VECKA\s+(\d{1,2})\s*,[^\n]*', text)
+    if not heading or int(heading.group(1)) != week_number:
+        raise ValueError('Stora Holm Säteris meny är inte märkt med aktuell vecka')
+
+    end = re.search(r'(?im)^\s*MED RESERVATION\b', text[heading.end():])
+    if not end:
+        raise ValueError('Stora Holm Säteris aktuella veckomeny saknar avslut')
+
+    menu = text[heading.start():heading.end() + end.start()].strip()
+    menu = re.sub(r'(?im)^Macktossda\s*:', 'Torsdag:', menu)
+    for day in _DAYS:
+        if not re.search(rf'(?im)^{re.escape(day)}\s*:', menu):
+            raise ValueError(f'Stora Holm Säteris meny saknar {day.lower()}')
+    return menu
+
+
+def extract_star_bowling_menu(html, week_number):
+    text = BeautifulSoup(html, 'lxml').get_text('\n', strip=True)
+    lines = [' '.join(line.split()) for line in text.splitlines()]
+    start = next(
+        (index for index, line in enumerate(lines)
+         if re.fullmatch(r'Fredag\s+vecka\s+(\d{1,2})', line, re.IGNORECASE)),
+        None,
+    )
+    if start is None:
+        raise ValueError('Star Bowling saknar en daterad dagsmeny')
+    heading = re.fullmatch(r'Fredag\s+vecka\s+(\d{1,2})', lines[start], re.IGNORECASE)
+    if int(heading.group(1)) != week_number:
+        raise ValueError('Star Bowlings meny är inte märkt med aktuell vecka')
+
+    end = next((index for index in range(start + 1, len(lines))
+                if lines[index].casefold() == 'varje vecka'), len(lines))
+    menu_lines = [line for line in lines[start:end] if line]
+    categories = {line.casefold() for line in menu_lines}
+    if not {'kött', 'fisk', 'pasta', 'vegetariskt'} <= categories:
+        raise ValueError('Star Bowlings dagsmeny saknar en eller flera rättskategorier')
+    return '\n'.join(menu_lines)
+
+
+def parse_sultan_menu(text, now):
+    lines = [line.strip() for line in text.lstrip('\ufeff').replace('\r\n', '\n').splitlines()]
+    week_line = next((line for line in lines if line.casefold().startswith('vecka:')), '')
+    week_match = _WEEK.fullmatch(week_line)
+    current_week = now.isocalendar().week
+    if not week_match or int(week_match.group(1)) != current_week:
+        raise ValueError('Sultan Grills meny är inte märkt med aktuell vecka')
+
+    dates = []
+    for index, line in enumerate(lines):
+        if _DATE_LINE.fullmatch(line):
+            try:
+                dates.append((index, datetime.strptime(line, '%Y-%m-%d').date()))
+            except ValueError as error:
+                raise ValueError('Sultan Grills meny innehåller ett ogiltigt datum') from error
+
+    monday = now.date() - timedelta(days=now.weekday())
+    thursday = monday + timedelta(days=3)
+    friday = monday + timedelta(days=4)
+    groups = []
+    for index, line in enumerate(lines):
+        label = line.casefold()
+        if label not in ('måndag till torsdag', 'fredag'):
+            continue
+        previous_dates = [(date_index, day) for date_index, day in dates if date_index < index]
+        if label == 'måndag till torsdag':
+            if len(previous_dates) < 2 or previous_dates[-2][1] != monday or previous_dates[-1][1] != thursday:
+                raise ValueError('Sultan Grills vardagsmeny har inte aktuella datum')
+            day_names = _DAYS[:4]
+        else:
+            if not previous_dates or previous_dates[-1][1] != friday:
+                raise ValueError('Sultan Grills fredagsmeny har inte aktuellt datum')
+            day_names = (_DAYS[4],)
+
+        next_date = next((date_index for date_index, _ in dates if date_index > index), len(lines))
+        dishes = _extract_numbered_dishes(lines[index + 1:next_date])
+        if not dishes:
+            raise ValueError(f'Sultan Grills meny saknar rätter för {day_names[0].lower()}')
+        groups.append((day_names, dishes))
+
+    if len(groups) != 2 or groups[0][0] != _DAYS[:4] or groups[1][0] != (_DAYS[4],):
+        raise ValueError('Sultan Grills meny saknar vardags- eller fredagsmenyn')
+
+    menu = []
+    for day_names, dishes in groups:
+        for day in day_names:
+            menu.append(f'{day} v.{current_week}')
+            menu.extend(dishes)
+    return '\n'.join(menu)
+
+
+def _extract_numbered_dishes(lines):
+    dishes = []
+    for line in lines:
+        if line.casefold().startswith(('dricka', 'pris:')):
+            break
+        match = _DISH_LINE.match(line)
+        if match:
+            dishes.append(match.group(1))
+        elif line and dishes:
+            dishes[-1] += ' ' + line
+    return dishes

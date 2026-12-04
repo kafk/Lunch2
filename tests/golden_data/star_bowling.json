@@ -1,0 +1,21 @@
+{
+  "restaurant_id": "star-bowling",
+  "restaurant_name": "Star Bowling",
+  "url": "https://starbowling.se/lunch/",
+  "expected_days": ["Fredag"],
+  "min_dishes_per_day": 1,
+  "golden_sample": {
+    "restaurant": "Star Bowling",
+    "items": [
+      {
+        "name": "Koreansk het karré med gochujangdressing, svartrötter och vaxbönor"
+      },
+      {
+        "name": "Fiskgratäng med dill, räkor och vitvinssås"
+      },
+      {
+        "name": "Nudelwok med halloumi och citron- och persiljeyoghurt"
+      }
+    ]
+  }
+}

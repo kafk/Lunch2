@@ -1,0 +1,28 @@
+{
+  "restaurant_id": "sultan-grill",
+  "restaurant_name": "Sultan Grill",
+  "url": "https://www.sultangrill.se/lunch.html",
+  "expected_days": ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag"],
+  "min_dishes_per_day": 3,
+  "golden_sample": {
+    "restaurant": "Sultan Grill",
+    "items": [
+      {
+        "name": "Kolgrillad Entrecote (Kalv), serveras med pommes och bearnaisesås",
+        "price": 155
+      },
+      {
+        "name": "Kolgrillad Lax, serveras med ris och remouladsås",
+        "price": 155
+      },
+      {
+        "name": "Scampi (Tigerräkor), serveras med ris, chili och grönsaker",
+        "price": 155
+      },
+      {
+        "name": "Kolgrillad Mix med lammfärsspett, kycklingspett, lammspett och nötfärsbiffar",
+        "price": 155
+      }
+    ]
+  }
+}

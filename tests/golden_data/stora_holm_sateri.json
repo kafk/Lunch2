@@ -1,0 +1,24 @@
+{
+  "restaurant_id": "stora-holm-sateri",
+  "restaurant_name": "Stora Holm Säteri",
+  "url": "https://www.storaholmssateri.se/kok-kafe",
+  "expected_days": ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag"],
+  "min_dishes_per_day": 1,
+  "golden_sample": {
+    "restaurant": "Stora Holm Säteri",
+    "items": [
+      {
+        "name": "Rostad grönkål- och potatissoppa smaksatt med vitlök och friterad schalottenlök",
+        "price": 135
+      },
+      {
+        "name": "Rigatoni med kastanjechampinjoner, tryffel, grädde, vitt vin och grönkål",
+        "price": 170
+      },
+      {
+        "name": "Lättrökt pluma med chilibea, baconmarmelad och friterad krossad potatis",
+        "price": 170
+      }
+    ]
+  }
+}

@@ -13,10 +13,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from io import BytesIO
 import base64
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from engine import barrique, saras
+from engine.direct_lunch import (
+    direct_lunch_site, extract_stora_holm_menu, extract_star_bowling_menu, parse_sultan_menu,
+    validate_malins_week,
+)
 from engine.delissimo import HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url
 try:
     from zoneinfo import ZoneInfo
@@ -70,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.77'
+VERSION = '3.78'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -3008,6 +3012,76 @@ def _scrape_url_raw(url, name, lang='sv'):
 
         soup = BeautifulSoup(response.text, 'lxml')
 
+        direct_site = direct_lunch_site(url)
+        now = swedish_now()
+        if direct_site == 'malins':
+            try:
+                validate_malins_week(response.text, now.isocalendar().week)
+                menu_text = format_menu_text(get_text_with_html_day_markers(soup))
+                if len(menu_text) < 50:
+                    raise ValueError('Malins Skafferis aktuella veckomeny saknar tillräckligt innehåll')
+            except ValueError as error:
+                return {
+                    'name': name, 'url': url, 'menu': '', 'success': False,
+                    'source': 'Malins Skafferi', 'error': str(error),
+                    'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+                }
+            return {
+                'name': name, 'url': url, 'menu': menu_text, 'success': True,
+                'source': 'Malins Skafferi', 'menu_week': now.isocalendar().week,
+                'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+            }
+        if direct_site == 'stora-holm':
+            try:
+                menu_text = extract_stora_holm_menu(response.text, now.isocalendar().week)
+            except ValueError as error:
+                return {
+                    'name': name, 'url': url, 'menu': '', 'success': False,
+                    'source': 'Stora Holm Säteri', 'error': str(error),
+                    'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+                }
+            return {
+                'name': name, 'url': url, 'menu': menu_text, 'success': True,
+                'source': 'Stora Holm Säteri', 'menu_week': now.isocalendar().week,
+                'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+            }
+        if direct_site == 'star-bowling':
+            try:
+                menu_text = format_menu_text(
+                    extract_star_bowling_menu(response.text, now.isocalendar().week)
+                )
+            except ValueError as error:
+                return {
+                    'name': name, 'url': url, 'menu': '', 'success': False,
+                    'source': 'Star Bowling', 'error': str(error),
+                    'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+                }
+            return {
+                'name': name, 'url': url, 'menu': menu_text, 'success': True,
+                'source': 'Star Bowling', 'menu_week': now.isocalendar().week,
+                'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+            }
+        if direct_site == 'sultan-grill':
+            menu_url = urljoin(url, 'lunch-menu.txt')
+            try:
+                menu_response = session.get(menu_url, timeout=7)
+                menu_response.raise_for_status()
+                menu_text = format_menu_text(
+                    parse_sultan_menu(menu_response.content.decode('utf-8-sig'), now)
+                )
+            except (requests.RequestException, UnicodeDecodeError, ValueError) as error:
+                return {
+                    'name': name, 'url': url, 'menu': '', 'success': False,
+                    'source': f'Sultan Grill: {menu_url}', 'error': str(error),
+                    'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+                }
+            return {
+                'name': name, 'url': url, 'menu': menu_text, 'success': True,
+                'source': f'Sultan Grill: {menu_url}',
+                'menu_week': now.isocalendar().week,
+                'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
+            }
+
         # Först: leta efter PDF-länkar på sidan
         pdf_links = find_pdf_links(soup, url)
         if pdf_links:
@@ -3058,7 +3132,7 @@ def _scrape_url_raw(url, name, lang='sv'):
                     pass  # Fallback till vanlig HTML-scraping
 
         # Leta efter länk till lunch-undersida och följ den
-        lunch_page_url = find_lunch_page_link(soup, url)
+        lunch_page_url = None if direct_site else find_lunch_page_link(soup, url)
         if lunch_page_url:
             try:
                 lunch_response = session.get(lunch_page_url, timeout=6)

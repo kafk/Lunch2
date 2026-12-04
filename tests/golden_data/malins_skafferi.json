@@ -1,0 +1,21 @@
+{
+  "restaurant_id": "malins-skafferi",
+  "restaurant_name": "Malins Skafferi",
+  "url": "https://www.malins-skafferi.se/lunch-35617798",
+  "expected_days": ["Tisdag", "Onsdag", "Torsdag", "Fredag"],
+  "min_dishes_per_day": 1,
+  "golden_sample": {
+    "restaurant": "Malins Skafferi",
+    "items": [
+      {
+        "name": "Stekt sejfilé med rödbetor, kapris, getostcremé, skirat smör och kokt potatis"
+      },
+      {
+        "name": "Chicken thaigryta med kokosmjölk, rostade nötter och jasminris"
+      },
+      {
+        "name": "Vitvinspocherad koljafilé med dragonsås, ärtor och örtstompad potatis"
+      }
+    ]
+  }
+}
