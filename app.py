@@ -74,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.81'
+VERSION = '3.82'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -2051,20 +2051,25 @@ def _apify_saved_html(expected_url, session, reasons):
 
 
 def _scrape_saras(url, name, session):
-    try:
-        response = session.get(saras.MENU_URL, timeout=12)
-        response.raise_for_status()
-        now = swedish_now()
-        result = saras.parse_menu(response.content, now)
-        result.update(
-            name=name, url=url, menu_source_url=saras.MENU_URL,
-            success=True, source=saras.MENU_SOURCE,
-            scraped_at=now.strftime('%Y-%m-%d %H:%M'),
-        )
-        return result
-    except (requests.RequestException, ValueError) as error:
-        app.logger.warning('Saras direct scrape failed: %s', error)
-        return None
+    reasons = []
+    content = _apify_saved_html(saras.MENU_URL, session, reasons)
+    if content:
+        try:
+            now = swedish_now()
+            result = saras.parse_menu(content, now)
+            result.update(
+                name=name, url=url, menu_source_url=saras.MENU_URL,
+                success=True, source=saras.MENU_SOURCE,
+                scraped_at=now.strftime('%Y-%m-%d %H:%M'),
+            )
+            return result
+        except ValueError as error:
+            reasons.append(str(error))
+    elif not reasons:
+        reasons.append('Apify: token and task ID are not configured')
+    if reasons:
+        app.logger.warning('Saras Apify: %s', '; '.join(reasons))
+    return None
 
 
 def fetch_menu_via_openai(url, reasons):

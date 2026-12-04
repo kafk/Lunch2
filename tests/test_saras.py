@@ -89,36 +89,27 @@ class SarasTests(unittest.TestCase):
         self.assertFalse(saras.is_saras('https://evil.example/kolgruvegatan1/'))
         self.assertFalse(saras.is_saras('https://www.kvartersmenyn.se/index.php/rest/15855'))
 
-    def test_direct_integration_and_original_url(self):
+    def test_apify_integration_and_original_url(self):
         with patch.dict(os.environ, {'FIREBASE_CREDENTIALS': '', 'FIREBASE_PROJECT_ID': '',
                                      'GOOGLE_APPLICATION_CREDENTIALS': '__test_no_credentials__.json'}):
             import app
         url = 'https://sarashusmanskost.com/ringon-lunch/'
-        response = Mock(content=self.elementor_html.encode())
-        with patch.object(app, 'swedish_now', return_value=self.now):
-            result = app._scrape_saras(url, 'Saras Husmanskost', Mock(get=Mock(return_value=response)))
+        with patch.object(app, '_apify_saved_html', return_value=self.elementor_html.encode()) as fetch, \
+                patch.object(app, 'swedish_now', return_value=self.now):
+            result = app._scrape_saras(url, 'Saras Husmanskost', Mock())
         self.assertTrue(result['success'])
         self.assertEqual(result['url'], url)
         self.assertEqual(result['menu_source_url'], saras.MENU_URL)
         self.assertEqual(result['source'], saras.MENU_SOURCE)
         self.assertEqual(result['menu_week'], 48)
+        self.assertEqual(fetch.call_args.args[0], saras.MENU_URL)
 
-    def test_invalid_direct_html_does_not_succeed(self):
+    def test_invalid_apify_html_does_not_succeed(self):
         import app
-        response = Mock(content=self.elementor_html.replace('v.48', 'v.47').encode())
-        with patch.object(app, 'swedish_now', return_value=self.now), \
-                patch.object(app.requests, 'Session') as session_class:
-            session = session_class.return_value
-            session.get.return_value = response
-            self.assertIsNone(app._scrape_saras(saras.MENU_URL, 'Saras', session))
-
-    def test_direct_http_error_does_not_succeed(self):
-        import app
-        response = Mock(content=self.elementor_html.encode())
-        response.raise_for_status.side_effect = app.requests.RequestException('HTTP 503')
-        with patch.object(app, 'swedish_now', return_value=self.now):
-            self.assertIsNone(app._scrape_saras(
-                saras.MENU_URL, 'Saras', Mock(get=Mock(return_value=response))))
+        with patch.object(app, '_apify_saved_html',
+                          return_value=self.elementor_html.replace('v.48', 'v.47').encode()), \
+                patch.object(app, 'swedish_now', return_value=self.now):
+            self.assertIsNone(app._scrape_saras(saras.MENU_URL, 'Saras', Mock()))
 
     def test_actual_saras_dispatch_precedes_old_scraper(self):
         import app

@@ -51,12 +51,13 @@ to the verified post, and `menu_week`/`menu_year` should match today.
 Failures appear in `scrape_reasons`; a fallback is not proof of Apify success.
 Expired image links require a fresh scheduled task run.
 
-## Kvartersmenyn: Ferraris Kök and Arya
+## Kvartersmenyn and Saras: Ferraris Kök, Arya and Saras Husmanskost
 
 The optional Kvartersmenyn provider reads the latest successful run of a
 separate `apify/website-content-crawler` task. It does not start paid runs
 from visitor requests. Configure the task with the Ferraris and Arya subdomain
-URLs, maximum depth 0, maximum 3 pages, Swedish residential proxy, HTML
+URLs and `https://sarashusmanskost.com/kolgruvegatan1/`, maximum depth 0,
+maximum 3 pages, Swedish residential proxy, HTML
 transformer `None`, and **Save HTML to key-value store**. Limit retries and
 session rotations, and set a run timeout and spending limit in Apify.
 
@@ -69,9 +70,9 @@ retrieved by Apify until another task run; a manual run can update it sooner.
 Costs depend on compute, residential proxy traffic and storage.
 
 Lunchdejt matches the exact restaurant URL and retrieves the saved HTML only
-from Apify. Saras Husmanskost is scraped directly from its weekly-menu page,
-which must have the current ISO week, a recent modification date and five
-populated weekday sections.
+from Apify. Saras’ current menu page uses Elementor containers; the parser
+requires the current ISO week, a recent modification date and five populated
+weekday sections.
 
 Saras is read from its own page, not Kvartersmenyn. The heading must explicitly
 identify the current ISO week, the page modification timestamp must be no more
