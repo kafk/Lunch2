@@ -74,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.83'
+VERSION = '3.84'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -1999,7 +1999,7 @@ def _kvartersmenyn_apify(url, session, reasons):
     return _kvartersmenyn_parse_html(content, reasons, require_current_date=True) if content else ''
 
 
-def _apify_saved_html(expected_url, session, reasons):
+def _apify_saved_html(expected_url, session, reasons, max_run_age=None, now=None):
     token = os.environ.get('APIFY_API_TOKEN', '').strip()
     task = os.environ.get('APIFY_KVARTERSMENYN_TASK_ID', '').strip()
     if not token and not task:
@@ -2012,9 +2012,50 @@ def _apify_saved_html(expected_url, session, reasons):
         return ''
     headers = {'Authorization': f'Bearer {token}'}
     try:
+        dataset_id = None
+        if max_run_age is not None:
+            run_response = session.get(
+                f'https://api.apify.com/v2/actor-tasks/{task}/runs/last',
+                headers=headers, params={'status': 'SUCCEEDED'},
+                timeout=12, allow_redirects=False,
+            )
+            if run_response.status_code != 200:
+                reasons.append(f'Apify run HTTP {run_response.status_code}')
+                return ''
+            run_data = run_response.json()
+            run_data = run_data.get('data') if isinstance(run_data, dict) else None
+            if not isinstance(run_data, dict):
+                reasons.append('Apify: Saras run metadata missing')
+                return ''
+            dataset_id = run_data.get('defaultDatasetId')
+            finished_at = run_data.get('finishedAt')
+            if not isinstance(dataset_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', dataset_id):
+                reasons.append('Apify: invalid Saras dataset ID')
+                return ''
+            if not isinstance(finished_at, str):
+                reasons.append('Apify: Saras run timestamp missing')
+                return ''
+            try:
+                run_time = datetime.fromisoformat(finished_at.replace('Z', '+00:00'))
+            except ValueError:
+                reasons.append('Apify: invalid Saras run timestamp')
+                return ''
+            current_time = now or swedish_now()
+            if run_time.tzinfo is None or current_time.tzinfo is None:
+                reasons.append('Apify: Saras run timestamp has no timezone')
+                return ''
+            run_age = current_time - run_time
+            if run_age < timedelta(0) or run_age > max_run_age:
+                reasons.append('Apify: Saras successful run is stale')
+                return ''
+
+        dataset_url = (
+            f'https://api.apify.com/v2/datasets/{dataset_id}/items'
+            if dataset_id else f'https://api.apify.com/v2/actor-tasks/{task}/runs/last/dataset/items'
+        )
         response = session.get(
-            f'https://api.apify.com/v2/actor-tasks/{task}/runs/last/dataset/items',
-            headers=headers, params={'status': 'SUCCEEDED', 'format': 'json', 'clean': 'true', 'limit': 10},
+            dataset_url, headers=headers,
+            params={'status': 'SUCCEEDED', 'format': 'json', 'clean': 'true', 'limit': 10},
             timeout=12, allow_redirects=False,
         )
         if response.status_code != 200:
@@ -2055,7 +2096,9 @@ def _scrape_saras(url, name, session):
     now = swedish_now()
     for source_url in (saras.MENU_URL, saras.LEGACY_MENU_URL):
         source_reasons = []
-        content = _apify_saved_html(source_url, session, source_reasons)
+        content = _apify_saved_html(
+            source_url, session, source_reasons, max_run_age=timedelta(days=7), now=now,
+        )
         if not content:
             reasons.extend(source_reasons)
             continue
@@ -3014,7 +3057,7 @@ def _scrape_url_raw(url, name, lang='sv'):
         now = swedish_now()
         if direct_site == 'malins':
             try:
-                menu_text = extract_malins_menu(response.text, now.isocalendar().week)
+                menu_text = extract_malins_menu(response.text, now)
                 if len(menu_text) < 50:
                     raise ValueError('Malins Skafferis aktuella veckomeny saknar tillräckligt innehåll')
             except ValueError as error:
@@ -3045,7 +3088,7 @@ def _scrape_url_raw(url, name, lang='sv'):
         if direct_site == 'star-bowling':
             try:
                 menu_text = format_menu_text(
-                    extract_star_bowling_menu(response.text, now.isocalendar().week)
+                    extract_star_bowling_menu(response.text, now)
                 )
             except ValueError as error:
                 return {
@@ -3056,6 +3099,7 @@ def _scrape_url_raw(url, name, lang='sv'):
             return {
                 'name': name, 'url': url, 'menu': menu_text, 'success': True,
                 'source': 'Star Bowling', 'menu_week': now.isocalendar().week,
+                'menu_date': now.date().isoformat(),
                 'scraped_at': now.strftime('%Y-%m-%d %H:%M'),
             }
         if direct_site == 'sultan-grill':
@@ -4280,6 +4324,10 @@ def _configured_menu_type(url, name):
 
 def _menu_cache_usable(menu):
     from engine.validator import menu_freshness_error
+    if direct_lunch_site(menu.get('url') or '') == 'star-bowling' and (
+        menu.get('menu_date') != swedish_now().date().isoformat()
+    ):
+        return False
     if barrique.is_barrique_lunch(menu.get('url') or '') and (
         menu.get('menu_source_url') != barrique.MENU_URL or menu.get('menu_week') is None
     ):

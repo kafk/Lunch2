@@ -1,6 +1,6 @@
 import os
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -10,10 +10,7 @@ from engine import saras
 class SarasTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 11, 23, 10, tzinfo=ZoneInfo('Europe/Stockholm'))
-        self.metadata = {'openGraph': [{'property': 'article:modified_time',
-                                        'content': '2026-11-23T06:32:13+00:00'}]}
         self.html = (
-            '<meta property="article:modified_time" content="2026-11-23T06:32:13+00:00">'
             '<h2>Veckans matsedel v.48</h2><p>Vi serverar from vecka 47 endast lunch!</p>'
             '<div id="veckansmeny">'
             + ''.join(f'<h3>{day}:</h3><p>A: Första rätten {day}<br>B: Andra rätten {day}</p>'
@@ -21,7 +18,6 @@ class SarasTests(unittest.TestCase):
             + '</div><h2>Öppettider</h2><h3>Måndag</h3>'
         )
         self.elementor_html = (
-            '<meta property="article:modified_time" content="2026-11-23T06:32:13+00:00">'
             '<h2>Veckans matsedel v.48</h2>'
             '<div class="elementor-element veckansmeny">'
             + ''.join(
@@ -33,14 +29,14 @@ class SarasTests(unittest.TestCase):
         )
 
     def test_extracts_only_menu_and_all_days(self):
-        result = saras.parse_menu(self.html, self.now, self.metadata)
+        result = saras.parse_menu(self.html, self.now)
         self.assertEqual((result['menu_year'], result['menu_week']), (2026, 48))
         self.assertIn('Måndag\nFörsta rätten Måndag\nAndra rätten Måndag', result['menu'])
         self.assertEqual(result['menu'].count('\nFredag\n'), 1)
         self.assertNotIn('Öppettider', result['menu'])
         self.assertNotIn('vecka 47', result['menu'])
 
-    def test_extracts_new_elementor_menu_and_page_metadata(self):
+    def test_extracts_new_elementor_menu_without_page_metadata(self):
         result = saras.parse_menu(self.elementor_html, self.now)
         self.assertIn('Måndag\nFörsta rätten Måndag\nAndra rätten Måndag', result['menu'])
         self.assertEqual(result['menu'].count('\nFredag\n'), 1)
@@ -53,18 +49,7 @@ class SarasTests(unittest.TestCase):
             self.html.replace('<h2>Öppettider', '<h2>Veckans matsedel v.48</h2><h2>Öppettider'),
         ):
             with self.subTest(html=html), self.assertRaises(ValueError):
-                saras.parse_menu(html, self.now, self.metadata)
-
-    def test_rejects_missing_stale_or_future_modification_time(self):
-        for replacement in ('2025-11-23T06:32:13+00:00', '2026-11-24T06:32:13+00:00',
-                            '2026-11-23T06:32:13', 'not-a-date'):
-            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
-                saras.parse_menu(self.html, self.now, {'openGraph': [
-                    {'property': 'article:modified_time', 'content': replacement}]})
-        with self.assertRaises(ValueError):
-            saras.parse_menu(self.html, self.now, {})
-        with self.assertRaises(ValueError):
-            saras.parse_menu(self.html, self.now, {'openGraph': self.metadata['openGraph'] * 2})
+                saras.parse_menu(html, self.now)
 
     def test_rejects_empty_missing_and_duplicate_days(self):
         for html in (
@@ -73,14 +58,12 @@ class SarasTests(unittest.TestCase):
             self.html.replace('<h3>Fredag:', '<h3>Onsdag:</h3><h3>Fredag:'),
         ):
             with self.subTest(html=html), self.assertRaises(ValueError):
-                saras.parse_menu(html, self.now, self.metadata)
+                saras.parse_menu(html, self.now)
 
     def test_year_boundary_accepts_recent_previous_year_modification(self):
         now = datetime(2027, 1, 4, 10, tzinfo=ZoneInfo('Europe/Stockholm'))
         html = self.html.replace('v.48', 'v.1')
-        metadata = {'openGraph': [{'property': 'article:modified_time',
-                                   'content': '2026-12-31T12:00:00+00:00'}]}
-        self.assertEqual(saras.parse_menu(html, now, metadata)['menu_year'], 2027)
+        self.assertEqual(saras.parse_menu(html, now)['menu_year'], 2027)
 
     def test_only_expected_sources_are_accepted(self):
         self.assertTrue(saras.is_saras(saras.MENU_URL))
@@ -149,6 +132,49 @@ class SarasTests(unittest.TestCase):
         with patch.dict(os.environ, {'APIFY_API_TOKEN': 'test-token',
                                      'APIFY_KVARTERSMENYN_TASK_ID': 'test-task'}):
             self.assertEqual(app._apify_saved_html(expected_url, session, []), self.html.encode())
+
+    def test_saras_apify_requires_recent_run_and_reads_that_run_dataset(self):
+        import app
+        expected_url = saras.MENU_URL
+        dataset_url = 'https://api.apify.com/v2/key-value-stores/store/records/html-123'
+        run = Mock(status_code=200, json=lambda: {
+            'data': {'defaultDatasetId': 'recent-data-123', 'finishedAt': '2026-11-23T08:30:00.000Z'}
+        })
+        dataset = Mock(status_code=200, json=lambda: [
+            {'url': expected_url, 'htmlUrl': dataset_url}
+        ])
+        html = Mock(status_code=200, content=self.elementor_html.encode())
+        session = Mock()
+        session.get.side_effect = [run, dataset, html]
+        with patch.dict(os.environ, {'APIFY_API_TOKEN': 'test-token',
+                                     'APIFY_KVARTERSMENYN_TASK_ID': 'test-task'}):
+            content = app._apify_saved_html(
+                expected_url, session, [], max_run_age=timedelta(days=7), now=self.now,
+            )
+
+        self.assertEqual(content, self.elementor_html.encode())
+        self.assertIn('/actor-tasks/test-task/runs/last', session.get.call_args_list[0].args[0])
+        self.assertIn('/datasets/recent-data-123/items',
+                      session.get.call_args_list[1].args[0])
+
+    def test_saras_apify_rejects_stale_run_before_fetching_dataset(self):
+        import app
+        run = Mock(status_code=200, json=lambda: {
+            'data': {'defaultDatasetId': 'stale-data-123', 'finishedAt': '2026-11-15T08:30:00.000Z'}
+        })
+        session = Mock()
+        session.get.return_value = run
+        reasons = []
+        with patch.dict(os.environ, {'APIFY_API_TOKEN': 'test-token',
+                                     'APIFY_KVARTERSMENYN_TASK_ID': 'test-task'}):
+            content = app._apify_saved_html(
+                saras.MENU_URL, session, reasons,
+                max_run_age=timedelta(days=7), now=self.now,
+            )
+
+        self.assertEqual(content, '')
+        self.assertEqual(session.get.call_count, 1)
+        self.assertIn('Apify: Saras successful run is stale', reasons)
 
     def test_actual_saras_dispatch_precedes_old_scraper(self):
         import app

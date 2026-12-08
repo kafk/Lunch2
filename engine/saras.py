@@ -1,5 +1,4 @@
 import re
-from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
@@ -25,7 +24,7 @@ def is_saras(url):
     )
 
 
-def parse_menu(content, now, metadata=None):
+def parse_menu(content, now):
     soup = BeautifulSoup(content, 'html.parser')
     headings = [
         re.fullmatch(r'veckans\s+matsedel\s+v\.?\s*(\d{1,2})', h.get_text(' ', strip=True), re.I)
@@ -35,25 +34,6 @@ def parse_menu(content, now, metadata=None):
     year, week = now.isocalendar()[:2]
     if weeks != [week]:
         raise ValueError('Saras: missing, ambiguous or incorrect menu week')
-
-    try:
-        if metadata is None:
-            metadata = {
-                'openGraph': [
-                    {'property': item.get('property'), 'content': item.get('content')}
-                    for item in soup.select('meta[property="article:modified_time"]')
-                ]
-            }
-        properties = metadata['openGraph']
-        timestamps = [item['content'] for item in properties
-                      if isinstance(item, dict) and item.get('property') == 'article:modified_time']
-        if len(timestamps) != 1 or not isinstance(timestamps[0], str):
-            raise ValueError
-        updated = datetime.fromisoformat(timestamps[0].replace('Z', '+00:00'))
-        if updated.tzinfo is None or not timedelta(0) <= now - updated <= timedelta(days=14):
-            raise ValueError
-    except (TypeError, KeyError, ValueError):
-        raise ValueError('Saras: page modification date is missing or stale') from None
 
     lines = []
     found_days = []

@@ -32,7 +32,8 @@ def direct_lunch_site(url):
     return None
 
 
-def extract_malins_menu(html, week_number):
+def extract_malins_menu(html, now):
+    week_number = now.isocalendar().week
     soup = BeautifulSoup(html, 'lxml')
     heading = next(
         (node for node in soup.find_all(['h1', 'h2', 'h3'])
@@ -40,7 +41,7 @@ def extract_malins_menu(html, week_number):
         None,
     )
     match = re.fullmatch(r'Lunch\s+v\.?\s*(\d{1,2})', heading.get_text(' ', strip=True) if heading else '', re.I)
-    if not match or int(match.group(1)) != week_number:
+    if not match:
         raise ValueError('Malins Skafferis meny är inte märkt med aktuell vecka')
 
     section = heading.find_parent(class_='h24_collection')
@@ -59,6 +60,17 @@ def extract_malins_menu(html, week_number):
     menu = lines[start:end]
     if not all(re.search(rf'(?im)^{day}\b', '\n'.join(menu)) for day in _DAYS):
         raise ValueError('Malins Skafferis meny saknar en eller flera vardagar')
+    if int(match.group(1)) != week_number:
+        months = ('januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli',
+                  'augusti', 'september', 'oktober', 'november', 'december')
+        monday = now.date() - timedelta(days=now.weekday())
+        dates = [monday + timedelta(days=i) for i in range(5)]
+        expected = [f'{day} {date.day} {months[date.month - 1]}'.casefold()
+                    for day, date in zip(_DAYS, dates)]
+        headings = [line.casefold() for line in menu if line.split()[0].capitalize() in _DAYS]
+        if headings != expected:
+            raise ValueError('Malins Skafferis meny är inte märkt med aktuell vecka')
+        menu[0] = f'Lunch v {week_number}'
     return '\n'.join(menu)
 
 
@@ -83,19 +95,22 @@ def extract_stora_holm_menu(html, week_number):
     return menu
 
 
-def extract_star_bowling_menu(html, week_number):
+def extract_star_bowling_menu(html, now):
     text = BeautifulSoup(html, 'lxml').get_text('\n', strip=True)
     lines = [' '.join(line.split()) for line in text.splitlines()]
+    day_heading = re.compile(r'(' + '|'.join(_DAYS) + r')\s+vecka\s+(\d{1,2})', re.I)
     start = next(
         (index for index, line in enumerate(lines)
-         if re.fullmatch(r'Fredag\s+vecka\s+(\d{1,2})', line, re.IGNORECASE)),
+         if day_heading.fullmatch(line)),
         None,
     )
     if start is None:
         raise ValueError('Star Bowling saknar en daterad dagsmeny')
-    heading = re.fullmatch(r'Fredag\s+vecka\s+(\d{1,2})', lines[start], re.IGNORECASE)
-    if int(heading.group(1)) != week_number:
+    heading = day_heading.fullmatch(lines[start])
+    if int(heading.group(2)) != now.isocalendar().week:
         raise ValueError('Star Bowlings meny är inte märkt med aktuell vecka')
+    if now.weekday() >= len(_DAYS) or heading.group(1).casefold() != _DAYS[now.weekday()].casefold():
+        raise ValueError('Star Bowlings meny gäller inte dagens veckodag')
 
     end = next((index for index in range(start + 1, len(lines))
                 if lines[index].casefold() == 'varje vecka'), len(lines))

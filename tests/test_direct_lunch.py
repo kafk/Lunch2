@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
 from engine.direct_lunch import (
@@ -42,12 +42,14 @@ class DirectLunchTests(unittest.TestCase):
             '<h3>Veckans vegetariska</h3><p>Gratinerad cannelloni</p>'
             '<h3>Skafferiets plocksalladsbuffe</h3><p>Buffésallad</p></div>'
         )
-        menu = extract_malins_menu(html, 49)
+        menu = extract_malins_menu(html, NOW)
         self.assertIn('Stekt sejfilé med potatis', menu)
         self.assertIn('Veckans vegetariska', menu)
         self.assertNotIn('Buffésallad', menu)
+        mislabeled = html.replace('49', '48')
+        self.assertEqual(extract_malins_menu(mislabeled, NOW), menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
-            extract_malins_menu(html.replace('49', '48'), 49)
+            extract_malins_menu(mislabeled.replace('4 december', '3 december'), NOW)
 
     def test_stora_holm_extracts_only_current_week_and_all_weekdays(self):
         html = (
@@ -76,13 +78,27 @@ class DirectLunchTests(unittest.TestCase):
             '<h2>Vegetariskt</h2><p>Nudelwok med halloumi</p>'
             '<h1>Varje vecka</h1><p>Pannkakor</p></main>'
         )
-        menu = extract_star_bowling_menu(html, 49)
+        menu = extract_star_bowling_menu(html, NOW)
         self.assertIn('Koreansk karré', menu)
         self.assertIn('Nudelwok med halloumi', menu)
         self.assertIn('Pasta: Biff i pesto', menu)
         self.assertNotIn('Pannkakor', menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
-            extract_star_bowling_menu(html.replace('vecka 49', 'vecka 48'), 49)
+            extract_star_bowling_menu(html.replace('vecka 49', 'vecka 48'), NOW)
+        for day, name in enumerate(('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')):
+            date = NOW + timedelta(days=day - 4)
+            daily = html.replace('Fredag', name)
+            self.assertTrue(extract_star_bowling_menu(daily, date).startswith(name))
+            with self.assertRaisesRegex(ValueError, 'veckodag'):
+                extract_star_bowling_menu(daily, date + timedelta(days=1))
+
+    def test_star_bowling_does_not_reuse_yesterdays_menu(self):
+        menu = dict(url='https://starbowling.se/lunch/', name='Star Bowling', menu='Tisdag vecka 50',
+                    menu_week=50, menu_date='2026-12-08', scraped_at='2026-12-08 09:00')
+        with patch.object(app, 'swedish_now', return_value=datetime(2026, 12, 8, 10)):
+            self.assertTrue(app._menu_cache_usable(menu))
+        with patch.object(app, 'swedish_now', return_value=datetime(2026, 12, 9, 10)):
+            self.assertFalse(app._menu_cache_usable(menu))
 
     def test_sultan_menu_applies_shared_dishes_monday_to_thursday(self):
         text = """VECKANS LUNCH
