@@ -87,7 +87,7 @@ def _image_menu(image_url, post_url, session, now, reasons, caption_week_verifie
     if not key:
         reasons.append('Instagram image OCR unavailable: no Gemini key')
         return ''
-    image = session.get(image_url, timeout=12)
+    image = session.get(image_url, timeout=12, allow_redirects=False)
     image.raise_for_status()
     mime = image.headers.get('Content-Type', '').split(';')[0]
     if mime not in ('image/jpeg', 'image/png', 'image/webp') or len(image.content) > 8_000_000:

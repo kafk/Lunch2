@@ -1,0 +1,39 @@
+import os
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import Mock, patch
+
+from engine import lunchexperten as le
+
+
+class FacebookMenuTests(unittest.TestCase):
+    def setUp(self):
+        self.url = 'https://www.facebook.com' + le.PAGE_PATH + '/'
+        self.post = dict(facebookId=le.PAGE_ID, time='2026-12-07T10:00:00Z', text='Veckans meny',
+                         url=f'https://www.facebook.com/permalink.php?story_fbid=post&id={le.PAGE_ID}',
+                         media=[{'photo_image': {'uri': 'https://test.fbcdn.net/menu.jpg'}}])
+        self.session = Mock()
+        self.session.get.return_value.status_code = 200
+        self.session.get.return_value.json.return_value = [self.post]
+        self.now = datetime(2026, 12, 8, tzinfo=timezone.utc)
+
+    def read(self):
+        with patch.dict(os.environ, {'APIFY_API_TOKEN': 'test'}):
+            return le.fetch_menu(self.url, 'Nya Lunchexperten', self.now, self.session)
+
+    def test_weekly_image(self):
+        menu = '\n\n'.join(day + '\nEn lunchrätt' for day in
+                           ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'))
+        with patch.object(le, '_image_menu', return_value=menu):
+            result = self.read()
+        self.assertEqual((result['menu'], result['menu_week'], result['menu_source_url']),
+                         (menu, 50, self.post['url']))
+
+    def test_other_sources_old_posts_and_catering_are_skipped(self):
+        for change in ({'facebookId': 'other'}, {'time': '2026-11-30T12:00:00Z'},
+                       {'media': [{'photo_image': {'uri': 'https://example.com/image.jpg'}}]},
+                       {'text': 'Julcatering!'}, {'url': 'https://example.com/'}):
+            with self.subTest(change=change), patch.object(le, '_image_menu') as ocr:
+                self.session.get.return_value.json.return_value = [dict(self.post, **change)]
+                self.assertFalse(self.read()['success'])
+                ocr.assert_not_called()

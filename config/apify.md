@@ -23,6 +23,12 @@ limits in Apify. Schedule only this saved task, not both the task and Actor.
 
 ## Vercel
 
+Nya Lunchexperten uses the separate `apify/facebook-posts-scraper` task
+`KjEgqbqbW6bmkdkyI` on those same three schedules (5 posts, $0.10 cap).
+Lunchdejt reads its latest successful dataset using `APIFY_API_TOKEN`. Only
+recent menu posts belonging to Facebook page `61568058688807` are considered;
+the menu image must verify the current week and all five weekday menus.
+
 Set these project environment variables for **Production**, then deploy:
 
 | Variable | Value |

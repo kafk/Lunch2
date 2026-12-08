@@ -93,5 +93,10 @@
     "name": "Backside",
     "url": "https://www.instagram.com/restaurangbackside/",
     "enabled": true
+  },
+  {
+    "name": "Nya Lunchexperten",
+    "url": "https://www.facebook.com/p/Nya-Lunchexperten-61568058688807/?locale=sv_SE",
+    "enabled": true
   }
 ]

@@ -74,7 +74,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.84'
+VERSION = '3.85'
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -3000,6 +3000,10 @@ def _scrape_url_raw(url, name, lang='sv'):
             if result:
                 return result
 
+        from engine import lunchexperten
+        if lunchexperten.is_source(url):
+            return lunchexperten.fetch_menu(url, name, swedish_now(), session)
+
         # SPECIAL: Restaurang Backside (Instagram / bildmeny)
         if 'backside' in url.lower() or 'backside' in name.lower():
             result = scrape_backside(url, name, session)
@@ -3515,6 +3519,9 @@ def add_url():
             except Exception:
                 scraped_res = None
 
+            from engine import lunchexperten
+            if lunchexperten.is_source(url) and (not scraped_res or not scraped_res.get('success')):
+                return jsonify(error=(scraped_res or {}).get('error') or 'Ingen verifierad Facebook-meny'), 422
             if not scraped_res or not scraped_res.get('success'):
                 desc = "Dagens lunch & buffé.\n\nVeckans lunchmeny publiceras som bild på Instagram/Facebook.\nKlicka på länken ovan för att se aktuell bildmeny."
                 scraped_res = {
