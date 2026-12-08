@@ -61,6 +61,9 @@ URLs and `https://sarashusmanskost.com/ringon-lunch/`, maximum depth 0,
 maximum 3 pages, Swedish residential proxy, HTML
 transformer `None`, and **Save HTML to key-value store**. Limit retries and
 session rotations, and set a run timeout and spending limit in Apify.
+Set **Keep HTML elements (CSS selector)** to `.large-8.columns, #content`.
+This keeps the week heading, weekday labels and dishes together. Selecting
+`*` instead separates nested elements and breaks the weekday-to-dish mapping.
 
 Set `APIFY_KVARTERSMENYN_TASK_ID` in Vercel alongside the existing
 `APIFY_API_TOKEN`. Use the same three schedules as Backside (see above).
