@@ -45,17 +45,15 @@
             <span id="favFilterText">Favoriter</span>
             <span class="fav-count-pill" id="favCountPill">0</span>
         </button>
+        <span id="restaurantCount" role="status"></span>
     </div>
 
     <div class="restaurant-search">
         <input type="search" id="restaurantSearch" aria-label="Sök restaurang" placeholder="Sök restaurang" oninput="renderViews()">
-        <span id="restaurantCount" role="status"></span>
-    </div>
-
-    <!-- Day / Week Toggle (Desktop: inline right; Mobile: floating bottom-right) -->
-    <div class="day-week-toggle-container">
-        <button id="disp-btn-today" class="day-toggle-btn active" onclick="setDisplayView('today')">Idag</button>
-        <button id="disp-btn-week" class="day-toggle-btn" onclick="setDisplayView('week')">Vecka</button>
+        <div class="day-week-toggle-container">
+            <button id="disp-btn-today" class="day-toggle-btn active" onclick="setDisplayView('today')">Idag</button>
+            <button id="disp-btn-week" class="day-toggle-btn" onclick="setDisplayView('week')">Vecka</button>
+        </div>
     </div>
 </div>
 
@@ -243,13 +241,14 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        flex-wrap: wrap;
-        flex: 1 1 240px;
+        margin-left: auto;
+        max-width: 100%;
         font-size: 14px;
     }
     .restaurant-search input {
         min-width: 0;
-        width: min(100%, 220px);
+        width: 220px;
+        background: var(--bg-paper);
         padding: 8px 12px;
         border: 1px solid var(--paper-border);
         border-radius: 8px;
@@ -294,15 +293,12 @@
     }
 
     @media (max-width: 768px) {
-        .day-week-toggle-container {
+        .restaurant-search {
             position: fixed;
             bottom: 74px;
             right: 16px;
+            max-width: calc(100vw - 32px);
             z-index: 950;
-            background: #2a2722;
-            border: 1px solid rgba(255,255,255,0.1);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-            border-radius: 20px;
         }
     }
 
