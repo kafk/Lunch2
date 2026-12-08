@@ -47,6 +47,11 @@
         </button>
     </div>
 
+    <div class="restaurant-search">
+        <input type="search" id="restaurantSearch" aria-label="Sök restaurang" placeholder="Sök restaurang" oninput="renderViews()">
+        <span id="restaurantCount" role="status"></span>
+    </div>
+
     <!-- Day / Week Toggle (Desktop: inline right; Mobile: floating bottom-right) -->
     <div class="day-week-toggle-container">
         <button id="disp-btn-today" class="day-toggle-btn active" onclick="setDisplayView('today')">Idag</button>
@@ -232,6 +237,23 @@
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
+    }
+
+    .restaurant-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex: 1 1 240px;
+        font-size: 14px;
+    }
+    .restaurant-search input {
+        min-width: 0;
+        width: min(100%, 220px);
+        padding: 8px 12px;
+        border: 1px solid var(--paper-border);
+        border-radius: 8px;
+        font: inherit;
     }
 
     /* Day/Week Toggle styling */
@@ -939,6 +961,9 @@
 
     let allMenus = [];
     let allUrls = [];
+    let loadingPlaceholders = false;
+    const restaurantSearch = document.getElementById('restaurantSearch');
+    const restaurantCount = document.getElementById('restaurantCount');
 
     // Language state
     let currentLang = localStorage.getItem('lunch_language') || 'sv';
@@ -954,6 +979,9 @@
             table: "Tabell",
             compact: "Kompakt",
             favorites: "Favoriter",
+            search: "Sök restaurang",
+            noMatches: "Ingen restaurang matchar din sökning",
+            restaurantCount: n => `${n} ${n === 1 ? 'restaurang' : 'restauranger'}`,
             emptyFavTitle: "Inga favoriter sparade",
             emptyFavDesc: "Klicka på hjärtat på valfritt restaurangkort för att spara dina favoriter här.",
             today: "Idag",
@@ -980,6 +1008,9 @@
             table: "Table",
             compact: "Compact",
             favorites: "Favorites",
+            search: "Search restaurants",
+            noMatches: "No restaurants match your search",
+            restaurantCount: n => `${n} restaurant${n === 1 ? '' : 's'}`,
             emptyFavTitle: "No favorites saved",
             emptyFavDesc: "Click the heart icon on any restaurant card to save your favorites here.",
             today: "Today",
@@ -1163,6 +1194,8 @@
     function applyLanguageUI() {
         const t = I18N[currentLang] || I18N.sv;
         document.documentElement.lang = currentLang;
+        restaurantSearch.placeholder = t.search;
+        restaurantSearch.setAttribute('aria-label', t.search);
 
         const svBtn = document.getElementById('langSvBtn');
         const enBtn = document.getElementById('langEnBtn');
@@ -1817,13 +1850,14 @@
         renderViews();
     }
 
-    function getVisibleMenus() {
+    function getVisibleUrls() {
+        const query = restaurantSearch.value.trim().toLocaleLowerCase();
         const visibleUrls = allUrls.filter(urlEntry => {
             // 1. Admin toggle precedence: if disabled in admin, NEVER show!
             if (urlEntry.enabled === false) return false;
             // 2. Favorites filter: if active, must be in favorites
             if (onlyFavorites && !isFavorite(urlEntry.name)) return false;
-            return true;
+            return urlEntry.name.toLocaleLowerCase().includes(query);
         });
 
         // Placera favoriter överst bland korten, med den senast tillagda favoriten först
@@ -1836,12 +1870,19 @@
             return 0;
         });
 
-        const menusByName = new Map(allMenus.map(menu => [menu.name, menu]));
-        return visibleUrls.map(urlEntry => menusByName.get(urlEntry.name)).filter(Boolean);
+        return visibleUrls;
     }
 
     function renderViews() {
-        const menus = getVisibleMenus();
+        const urls = getVisibleUrls();
+        const menusByName = new Map(allMenus.map(menu => [menu.name, menu]));
+        const menus = urls.map(u => menusByName.get(u.name)).filter(Boolean);
+        const t = I18N[currentLang] || I18N.sv;
+        restaurantCount.textContent = t.restaurantCount(loadingPlaceholders ? urls.length : menus.length);
+        if (loadingPlaceholders && urls.length) {
+            menuGrid.innerHTML = urls.map(u => cardHtml(u, menusByName.get(u.name))).join('');
+            return;
+        }
         const menuText = m => {
             let raw = (currentLang === 'en' && m.menu_en) ? m.menu_en : (m.menu || '');
             if (isZataRestaurant(m.name, raw, m.url)) {
@@ -1852,13 +1893,14 @@
             return displayView === 'today' ? extractToday(raw, m.name) : raw;
         };
 
-        if (allMenus.length > 0 && menus.length === 0) {
+        if (allUrls.length > 0 && menus.length === 0) {
+            const searching = Boolean(restaurantSearch.value.trim());
             const isFavEmpty = onlyFavorites;
-            const emptyTitle = isFavEmpty ? (I18N[currentLang]?.emptyFavTitle || 'Inga favoriter sparade') : (I18N[currentLang]?.noMenu || 'Inga menyer tillgängliga');
-            const emptyDesc = isFavEmpty ? (I18N[currentLang]?.emptyFavDesc || 'Klicka på hjärtat på valfritt restaurangkort för att spara dina favoriter här.') : '';
+            const emptyTitle = searching ? t.noMatches : isFavEmpty ? t.emptyFavTitle : t.noMenu;
+            const emptyDesc = !searching && isFavEmpty ? t.emptyFavDesc : '';
             const emptyCardHtml = `
                 <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: var(--bg-paper); border: 1.5px dashed var(--paper-border); border-radius: 12px; margin: 10px 0;">
-                    <div style="font-size: 32px; margin-bottom: 8px;">❤️</div>
+                    <div aria-hidden="true" style="font-size: 32px; margin-bottom: 8px;">${searching ? '🔎' : '🍽️'}</div>
                     <h3 style="font-family:'Fraunces',serif; font-size: 16px; margin-bottom: 6px; color: var(--ink-black);">${emptyTitle}</h3>
                     <p style="font-size: 13px; color: var(--ink-muted); max-width: 420px; margin: 0 auto; line-height: 1.5;">${emptyDesc}</p>
                 </div>
@@ -2065,6 +2107,8 @@
             allUrls = await urlsResponse.json();
 
             if (allUrls.length === 0) {
+                menuGrid.replaceChildren();
+                restaurantCount.textContent = I18N[currentLang].restaurantCount(0);
                 emptyState.style.display = 'block';
                 refreshBtn.disabled = false;
                 return;
@@ -2072,19 +2116,8 @@
 
             // Admin toggle ALWAYS takes precedence: if admin disabled it, it must NEVER show!
             const visibleUrls = allUrls.filter(u => u.enabled !== false);
-            visibleUrls.sort((a, b) => {
-                const favA = isFavorite(a.name);
-                const favB = isFavorite(b.name);
-                if (favA && !favB) return -1;
-                if (!favA && favB) return 1;
-                if (favA && favB) return favorites.indexOf(a.name) - favorites.indexOf(b.name);
-                return 0;
-            });
-
-            // Rendera platshållarkort direkt så att skärmen aldrig är tom under laddning
-            if (menuGrid.innerHTML.trim() === '' || forceRefresh) {
-                menuGrid.innerHTML = visibleUrls.map(u => cardHtml(u, null)).join('');
-            }
+            loadingPlaceholders = true;
+            renderViews();
 
             // 1. Hämta menyerna från servern (delad cache). Vid "Uppdatera" skrapar servern om allt och sparar komplett cache.
             try {
@@ -2093,6 +2126,7 @@
                     const cacheData = await cacheRes.json();
                     if (cacheData && cacheData.menus && cacheData.menus.length > 0) {
                         allMenus = cacheData.menus;
+                        loadingPlaceholders = false;
                         if (cacheData.updated_at) renderScrapedDateTime(cacheData.updated_at);
                         try {
                             renderViews();
@@ -2134,9 +2168,12 @@
             renderScrapedDateTime(scrapeIso);
 
             // Populate the other views once all cards are done
+            loadingPlaceholders = false;
             renderViews();
 
         } catch (error) {
+            loadingPlaceholders = false;
+            restaurantCount.textContent = '';
             menuGrid.innerHTML = `<div class="error-msg">${currentLang === 'en' ? 'Could not load menus' : 'Kunde inte hämta menyer'}</div>`;
         }
 
