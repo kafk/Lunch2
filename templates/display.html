@@ -606,8 +606,8 @@
         letter-spacing: 0.2px;
     }
     .lunch-dish + .lunch-dish { margin-top: 10px; }
-    .lunch-dish h3 { margin: 0; font-size: 1em; }
-    .lunch-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 3px; }
+    .lunch-dish h3 { display: inline; margin: 0; font-size: 1em; }
+    .lunch-tags { display: inline-flex; gap: 4px; vertical-align: baseline; }
     .lunch-tags span { border: 1px solid var(--paper-border); border-radius: 6px; padding: 1px 6px; color: var(--ink-muted); font: 600 12px/1.5 'Plus Jakarta Sans', sans-serif; }
     .lunch-dish p { margin: 2px 0 0; }
 
@@ -2549,7 +2549,7 @@
             return dishes.map(({title, description}) => {
                 const tags = structuredDishTags(title, description);
                 const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
-                return `<div class="lunch-dish">${badges ? `<div class="lunch-tags">${badges}</div>` : ''}<h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`;
+                return `<div class="lunch-dish">${badges ? `<span class="lunch-tags">${badges}</span> ` : ''}<h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`;
             }).join('');
         }
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
