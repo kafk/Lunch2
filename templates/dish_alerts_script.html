@@ -1,0 +1,97 @@
+const dishKey = 'lunch_dish_watches_v1';
+const dishEl = id => document.getElementById(id);
+const dishNorm = value => value.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('sv');
+const dishWords = {
+    sv: ['Rättbevakningar','Bevaka en rätt hos alla restauranger. Bevakningarna sparas i den här webbläsaren och visas när du öppnar Lunchdejt.','Rätt att bevaka','T.ex. ärtsoppa','Bevaka','Ta bort','Träffar idag','Inga träffar idag.','Stäng','Du bevakar redan den rätten.','Kunde inte spara bevakningarna i webbläsaren.','Lägg till en rätt för att se träffar.'],
+    en: ['Dish alerts','Watch for a dish at any restaurant. Alerts are saved in this browser and appear when you open Lunchdejt.','Dish to watch','E.g. pea soup','Watch','Remove','Today’s matches','No matches today.','Close','You already watch that dish.','Could not save your alerts in this browser.','Add a dish to see matches.']
+};
+let dishTerms = readDishTerms();
+let lastDishInputs = [];
+const dishDateFormat = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'});
+function readDishTerms() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(dishKey) || '[]');
+        if (!Array.isArray(saved)) throw new TypeError('Expected dish list');
+        return saved.filter(v => typeof v === 'string' && v.trim() && v.length <= 80);
+    } catch (error) { console.warn('Could not read dish watches', error); return []; }
+}
+function saveDishTerms(next) {
+    try { localStorage.setItem(dishKey, JSON.stringify(next)); }
+    catch (error) { dishEl('dishMessage').textContent = dishWords[currentLang][10]; return false; }
+    dishTerms = next;
+    dishEl('dishMessage').textContent = '';
+    updateDishAlerts();
+    return true;
+}
+function updateDishAlerts() {
+    const w = dishWords[currentLang] || dishWords.sv;
+    const date = dishDateFormat.format(new Date());
+    const inputs = [date,currentLang,allUrls,allMenus,allMenus.length,dishTerms];
+    if (inputs.every((v,i)=>v===lastDishInputs[i])) return;
+    lastDishInputs = inputs;
+    const day = new Date(date+'T12:00:00Z').getUTCDay();
+    const monday = new Date(Date.parse(date+'T12:00:00Z')-(day-1)*86400000).toISOString().slice(0,10);
+    const enabled = new Set(allUrls.filter(u=>u.enabled !== false).map(u=>u.name));
+    const hits = new Map();
+    if (dishTerms.length && day >= 1 && day <= 5) {
+        for (const m of allMenus) {
+            if (!m.success || !enabled.has(m.name) || (m.menu_date && m.menu_date !== date)) continue;
+            const fetched = (m.scraped_at || '').slice(0,10);
+            if (fetched && (fetched < monday || fetched > date)) continue;
+            const texts = new Set([m.menu_sv || m.menu, m.menu_en].filter(Boolean));
+            const matches = new Set();
+            for (const text of texts) {
+                const {daysText, weeklyText} = extractWeeklySection(text,m.name);
+                const lines = daysText.split('\n');
+                const hasDays = lines.some(l=>dishDay(l) !== -1);
+                let active = !hasDays && (m.menu_date === date || fetched === date);
+                const dishes = [];
+                for (const line of lines) {
+                    const index = dishDay(line);
+                    if (index !== -1) active = index === day-1;
+                    if (active) dishes.push(line);
+                }
+                if (weeklyText) dishes.push(...weeklyText.split('\n'));
+                for (const term of dishTerms) if (dishes.some(line=>dishNorm(line).includes(dishNorm(term)))) matches.add(term);
+            }
+            if (matches.size) hits.set(m.name,[...matches].join(', '));
+        }
+    }
+    const badge = dishEl('dishBadge');
+    badge.hidden = !hits.size;
+    badge.textContent = String(hits.size);
+    const label = `${w[0]} · ${w[6]}: ${hits.size}`;
+    dishEl('dishBell').setAttribute('aria-label',label);
+    dishEl('dishBell').title = label;
+    for (const [id,i] of [['dishTitle',0],['dishHelp',1],['dishLabel',2],['dishAdd',4],['dishToday',6]]) dishEl(id).textContent=w[i];
+    dishEl('dishInput').placeholder=w[3];
+    dishEl('dishClose').setAttribute('aria-label',w[8]);
+    dishEl('dishTerms').replaceChildren(...dishTerms.map(term=>{
+        const li=document.createElement('li'), remove=document.createElement('button');
+        li.append(term); remove.type='button'; remove.textContent=w[5];
+        remove.setAttribute('aria-label',`${w[5]}: ${term}`);
+        remove.onclick=()=>{saveDishTerms(dishTerms.filter(v=>v!==term));dishEl('dishInput').focus();};
+        li.append(remove);return li;
+    }));
+    dishEl('dishResults').replaceChildren(...Array.from(hits,([name,terms])=>{
+        const row=document.createElement('p'), title=document.createElement('strong');
+        title.textContent=name;row.append(title,` – ${terms}`);return row;
+    }));
+    if(!hits.size) dishEl('dishResults').textContent=dishTerms.length?w[7]:w[11];
+}
+function dishDay(line) {
+    const m=line.trim().match(/^(?:(?:dagens\s+.+?)\s+)?(måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    return m ? [...WEEKDAYS,...WEEKDAYS_EN].findIndex(d=>dishNorm(d)===dishNorm(m[1]))%7 : -1;
+}
+dishEl('dishBell').onclick=()=>{updateDishAlerts();dishEl('dishDialog').showModal();dishEl('dishInput').focus();};
+dishEl('dishForm').onsubmit=e=>{
+    e.preventDefault();
+    const input=dishEl('dishInput'), term=input.value.trim();
+    if (!term) {input.value='';input.reportValidity();return;}
+    if (dishTerms.some(v=>dishNorm(v)===dishNorm(term))) dishEl('dishMessage').textContent=dishWords[currentLang][9];
+    else if(saveDishTerms([...dishTerms,term])) input.value='';
+    input.focus();
+};
+window.addEventListener('storage',e=>{if(e.key===dishKey || e.key===null){dishTerms=readDishTerms();updateDishAlerts();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateDishAlerts();});
+updateDishAlerts();

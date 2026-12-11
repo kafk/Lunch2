@@ -1,0 +1,27 @@
+<dialog id="dishDialog" aria-labelledby="dishTitle">
+    <header><h2 id="dishTitle">Rättbevakningar</h2><form method="dialog"><button id="dishClose" aria-label="Stäng">×</button></form></header>
+    <p id="dishHelp"></p>
+    <form id="dishForm">
+        <label id="dishLabel" for="dishInput">Rätt att bevaka</label>
+        <div><input id="dishInput" required maxlength="80" placeholder="T.ex. ärtsoppa"><button id="dishAdd">Bevaka</button></div>
+    </form>
+    <ul id="dishTerms"></ul>
+    <h3 id="dishToday">Träffar idag</h3>
+    <div id="dishResults"></div>
+    <p id="dishMessage" role="status"></p>
+</dialog>
+<style>
+    .dish-bell { position:relative; width:44px; height:40px; display:grid; place-items:center; color:#0874a9; background:white; border:1px solid var(--paper-border); border-radius:8px; cursor:pointer }
+    #dishBadge:not([hidden]) { position:absolute; top:-6px; right:-5px; background:#bd2424; color:white; border:2px solid white; border-radius:20px; min-width:21px; padding:0 4px; font:bold 12px/18px sans-serif; text-align:center }
+    #dishDialog { margin:auto; width:min(440px,calc(100% - 32px)); max-height:80vh; overflow:auto; padding:22px; background:var(--bg-paper,white); color:var(--ink-black); border:1px solid var(--paper-border); border-radius:14px }
+    #dishDialog::backdrop { background:#211e1980 }
+    #dishDialog header,#dishForm div,#dishTerms li { display:flex; align-items:center; justify-content:space-between; gap:8px }
+    #dishDialog p,#dishDialog ul,#dishDialog h3 { margin:.8em 0 }
+    #dishDialog ul { list-style:none; padding:0 }
+    #dishDialog button,#dishInput { border:1px solid var(--paper-border); border-radius:7px; padding:8px; font:inherit }
+    #dishDialog button { cursor:pointer; background:white; color:inherit }
+    #dishInput { flex:1; min-width:0 }
+    #dishForm label { display:block; font-weight:600; margin-bottom:5px }
+    #dishTerms li { margin:4px 0; overflow-wrap:anywhere }
+    #dishResults p { margin:.4em 0 }
+</style>
