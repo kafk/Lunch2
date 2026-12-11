@@ -607,6 +607,8 @@
     }
     .lunch-dish + .lunch-dish { margin-top: 10px; }
     .lunch-dish h3 { margin: 0; font-size: 1em; }
+    .lunch-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 3px; }
+    .lunch-tags span { border: 1px solid var(--paper-border); border-radius: 6px; padding: 1px 6px; color: var(--ink-muted); font: 600 12px/1.5 'Plus Jakarta Sans', sans-serif; }
     .lunch-dish p { margin: 2px 0 0; }
 
     .week-dishes-text {
@@ -2346,6 +2348,7 @@
     const ROW_CATEGORY_RE = /^(Vegetariskt|Vegetarisk|Vego|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Veckans\s+\S+):?$/i;
     const ROW_NOTE_RE = /^(pris:|i priset ingår|fler rätter|lunchen serveras|salladsbuffé|kuponghäfte|en låglaktos)/i;
 
+    const pastaPattern = /\b(?:pasta|spaghetti|penne|tagliatelle|rigatoni|lasagne|lasagnette|fettuccine|linguine|tortellini|ravioli|gnocchi|fusilli|makaroner|bolognese|carbonara)\b/i;
     function detectDishCategory(text) {
         if (!text) return '';
         // Rensa bort vanliga prefix som "A:", "B:", "1.", "- "
@@ -2358,7 +2361,7 @@
         }
 
         // 2. Pasta (egen kategori)
-        if (/\b(pasta|spaghetti|penne|tagliatelle|rigatoni|lasagne|lasagnette|fettuccine|linguine|tortellini|ravioli|gnocchi|fusilli|makaroner|bolognese|carbonara)\b/i.test(t) || /pasta/i.test(t)) {
+        if (pastaPattern.test(t) || /pasta/i.test(t)) {
             return 'Pasta';
         }
 
@@ -2518,6 +2521,23 @@
         return html + `</div>`;
     }
 
+    function structuredDishTags(title, description = '') {
+        const en = currentLang === 'en';
+        const tags = [];
+        if (/pizza/i.test(title)) tags.push('Pizza');
+        else if (/sallad/i.test(title)) tags.push(en ? 'Salad' : 'Sallad');
+        else if (pastaPattern.test(title)) tags.push('Pasta');
+
+        const text = `${title} ${description}`;
+        // A choice or optional substitution does not describe the whole dish.
+        if (/\b(?:eller|valfri|alternativ|kan fås|kan göras|utan|inte|ej)\b/i.test(text)) return tags;
+        const meat = /\b(?:oxfilé|köttfärs|nötfärs|fläskfilé|bacon|pancetta|salsiccia|skinka|salami|entrecôte|kyckling)/i.test(text);
+        const veg = /\b(?:vegetarisk[at]?|vegetarian|vego)\b/i.test(text);
+        if (meat && !veg) tags.push(en ? 'Meat' : 'Kött');
+        else if (veg && !meat) tags.push(en ? 'Vegetarian' : 'Vegetarisk');
+        return tags;
+    }
+
     function formatMenuContent(text, viewMode, restaurantName, dishes) {
         if (!text) {
             const emptyMsg = I18N[currentLang]?.noMenu || 'Ingen meny tillgänglig';
@@ -2526,7 +2546,11 @@
 
         if (Array.isArray(dishes) && dishes.length) {
             const label = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
-            return dishes.map(({title, description}) => `<div class="lunch-dish"><h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`).join('');
+            return dishes.map(({title, description}) => {
+                const tags = structuredDishTags(title, description);
+                const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
+                return `<div class="lunch-dish">${badges ? `<div class="lunch-tags">${badges}</div>` : ''}<h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`;
+            }).join('');
         }
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
 
