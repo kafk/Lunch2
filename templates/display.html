@@ -2549,7 +2549,7 @@
             return dishes.map(({title, description}) => {
                 const tags = structuredDishTags(title, description);
                 const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
-                return `<div class="lunch-dish">${badges ? `<span class="lunch-tags">${badges}</span> ` : ''}<h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`;
+                return `<div class="lunch-dish"><h3>${label(title)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${description ? `<p>${label(description)}</p>` : ''}</div>`;
             }).join('');
         }
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
