@@ -2806,6 +2806,21 @@ def categorize_menu_text(text, restaurant_name=None):
     return '\n'.join(lines)
 
 
+def mr_tomato_url(url):
+    return urlsplit(url or '').hostname in {'mistertomato.se', 'www.mistertomato.se'}
+
+
+def extract_mr_tomato_dishes(soup):
+    """Only the lunch shortcode contains lunch dishes; the page also has an à la carte menu."""
+    dishes = []
+    for box in soup.select('.elementor-shortcode .elementor-image-box-content'):
+        heading = box.select_one('.elementor-image-box-title')
+        description = box.select_one('.wi-menu-ingredients')
+        if heading and (title := heading.get_text(' ', strip=True)):
+            dishes.append({'title': title, 'description': description.get_text(' ', strip=True) if description else ''})
+    return dishes
+
+
 def enrich_menu_languages(result, lang='sv'):
     """Fördela ut och berika skrapad meny med språkinformation (sv/en) samt kategorier."""
     if not result or not isinstance(result, dict):
@@ -2813,6 +2828,10 @@ def enrich_menu_languages(result, lang='sv'):
     menu_text = result.get('menu', '')
     if result.get('success') and menu_text:
         r_name = result.get('name', '')
+        if result.get('lunch_dishes'):
+            result.update(menu_sv=menu_text, menu_en=translate_culinary_text(menu_text), detected_lang='sv', lang=lang)
+            result['menu'] = result['menu_en'] if lang == 'en' else menu_text
+            return result
         # Om scrapern redan tillhandahållit separerad menu_sv och menu_en (t.ex. Zäta)
         if result.get('menu_sv') and result.get('menu_en'):
             result['menu_sv'] = categorize_menu_text(result['menu_sv'], r_name)
@@ -3059,6 +3078,13 @@ def _scrape_url_raw(url, name, lang='sv'):
 
         direct_site = direct_lunch_site(url)
         now = swedish_now()
+        if mr_tomato_url(url):
+            dishes = extract_mr_tomato_dishes(soup)
+            result = dict(name=name, url=url, source='HTML', scraped_at=now.strftime('%Y-%m-%d %H:%M'))
+            if not dishes:
+                return dict(result, success=False, menu='', error='Mr Tomatos lunchmeny saknar rätter')
+            menu = '\n\n'.join('\n'.join(filter(None, (d['title'], d['description']))) for d in dishes)
+            return dict(result, success=True, menu=menu, lunch_dishes=dishes)
         if direct_site == 'malins':
             try:
                 menu_text = extract_malins_menu(response.text, now)
@@ -4331,6 +4357,8 @@ def _configured_menu_type(url, name):
 
 def _menu_cache_usable(menu):
     from engine.validator import menu_freshness_error
+    if mr_tomato_url(menu.get('url')) and not menu.get('lunch_dishes'):
+        return False
     if direct_lunch_site(menu.get('url') or '') == 'star-bowling' and (
         menu.get('menu_date') != swedish_now().date().isoformat()
     ):

@@ -605,6 +605,10 @@
         margin-right: 5px;
         letter-spacing: 0.2px;
     }
+    .lunch-dish + .lunch-dish { margin-top: 10px; }
+    .lunch-dish h3 { margin: 0; font-size: 1em; }
+    .lunch-dish p { margin: 2px 0 0; }
+
     .week-dishes-text {
         font-family: 'Plus Jakarta Sans', sans-serif;
         color: var(--ink-dark);
@@ -1933,7 +1937,7 @@
                         <span class="menu-item-name">${escapeHtml(menu.name)}</span>
                         <span class="menu-item-badge ${isPdf ? 'pdf' : 'html'}">${isPdf ? 'PDF' : 'HTML'}</span>
                     </div>
-                    <div class="menu-item-content">${formatMenuContent(menuText(menu), displayView, menu.name)}</div>
+                    <div class="menu-item-content">${formatMenuContent(menuText(menu), displayView, menu.name, menu.lunch_dishes)}</div>
                     <div class="menu-item-footer">
                         <span class="menu-item-time">${menu.scraped_at || ''}</span>
                         <div class="menu-item-status">
@@ -2008,7 +2012,7 @@
                     <section style="padding:14px;border:1px solid #e5e7eb;border-radius:10px;"><h4 style="margin:0 0 8px;color:#374151;font-size:13px;">${t.hours || 'Öppettider'}</h4><p style="margin:0;color:#4b5563;line-height:1.55;">${hours}</p></section>
                     <section style="padding:14px;border:1px solid #e5e7eb;border-radius:10px;"><h4 style="margin:0 0 8px;color:#374151;font-size:13px;">${t.contact || 'Kontakt'}</h4><p style="margin:0;color:#4b5563;line-height:1.55;">${contact}</p></section>
                 </div>
-                <section style="padding:14px;border:1px solid #e5e7eb;border-radius:10px;"><h4 style="margin:0 0 8px;color:#374151;font-size:13px;">${t.fullWeek || 'Hela veckans meny'}</h4><div>${formatMenuContent(menuRaw || t.noMenu, 'week', name)}</div></section>
+                <section style="padding:14px;border:1px solid #e5e7eb;border-radius:10px;"><h4 style="margin:0 0 8px;color:#374151;font-size:13px;">${t.fullWeek || 'Hela veckans meny'}</h4><div>${formatMenuContent(menuRaw || t.noMenu, 'week', name, menu.success && menu.lunch_dishes)}</div></section>
                 <p style="margin:16px 0 0;"><a href="${escapeHtml(menu.website_url || menu.url)}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:600;">${t.visitWebsite || 'Besök restaurangens hemsida ↗'}</a></p>`;
         } catch (error) {
             modalBody.innerHTML = `<p>${currentLang === 'en' ? 'Could not load details.' : 'Kunde inte hämta restauranguppgifter.'}</p><p style="margin-top:16px;"><a href="${escapeHtml(menu.website_url || menu.url)}" target="_blank" rel="noopener noreferrer">${currentLang === 'en' ? 'Visit website' : 'Besök restaurangens hemsida'}</a></p>`;
@@ -2089,7 +2093,7 @@
                         ${heartBtn}
                     </div>
                 </div>
-                <div class="lab-card-content">${formatMenuContent(activeText, displayView, u.name || menu.name)}</div>
+                <div class="lab-card-content">${formatMenuContent(activeText, displayView, u.name || menu.name, menu.success && menu.lunch_dishes)}</div>
             </div>`;
     }
 
@@ -2514,12 +2518,16 @@
         return html + `</div>`;
     }
 
-    function formatMenuContent(text, viewMode, restaurantName) {
+    function formatMenuContent(text, viewMode, restaurantName, dishes) {
         if (!text) {
             const emptyMsg = I18N[currentLang]?.noMenu || 'Ingen meny tillgänglig';
             return `<span style="color:var(--ink-light);font-style:italic;">${emptyMsg}</span>`;
         }
 
+        if (Array.isArray(dishes) && dishes.length) {
+            const label = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
+            return dishes.map(({title, description}) => `<div class="lunch-dish"><h3>${label(title)}</h3>${description ? `<p>${label(description)}</p>` : ''}</div>`).join('');
+        }
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
 
         const mode = viewMode || displayView || 'week';
