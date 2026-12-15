@@ -9,6 +9,7 @@ _WEEK = re.compile(r'Vecka\s*:\s*(\d{1,2})\b', re.IGNORECASE)
 _DATE_LINE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 _DISH_LINE = re.compile(r'^\s*\d+\s*[-.)]\s*(.+?)\s*$')
 _DAYS = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
+ALBATROSS_LUNCH = 'https://albatrossgolfkrog.se/lunch/'
 
 
 def direct_lunch_site(url):
@@ -21,6 +22,9 @@ def direct_lunch_site(url):
 
     host = parsed.hostname.lower() if parsed.hostname else ''
     path = parsed.path.rstrip('/')
+    if ((host in ('albatrossgolfklubb.se', 'www.albatrossgolfklubb.se') and path == '/aeta')
+            or (host in ('albatrossgolfkrog.se', 'www.albatrossgolfkrog.se') and path == '/lunch')):
+        return 'albatross'
     if host in ('malins-skafferi.se', 'www.malins-skafferi.se') and path == '/lunch-35617798':
         return 'malins'
     if host in ('storaholmssateri.se', 'www.storaholmssateri.se') and path == '/kok-kafe':
@@ -30,6 +34,42 @@ def direct_lunch_site(url):
     if host in ('sultangrill.se', 'www.sultangrill.se') and path == '/lunch.html':
         return 'sultan-grill'
     return None
+
+
+def canonical_lunch_url(url):
+    return ALBATROSS_LUNCH if direct_lunch_site(url) == 'albatross' else url
+
+
+def extract_albatross_menu(html, week):
+    """Read the krog's weekly lunch column, not the golf club's navigation."""
+    soup = BeautifulSoup(html, 'lxml')
+    heading = next((h for h in soup.select('.lunch-menu h1, .lunch-menu h2, .lunch-menu h3')
+                    if re.fullmatch(rf'Lunchmeny\s+v(?:ecka)?\.?\s*{week}', h.get_text(' ', strip=True), re.I)), None)
+    if not heading:
+        raise ValueError('Albatross: aktuell veckorubrik saknas')
+    days, notes = {}, []
+    in_note = False
+    for node in heading.find_next_siblings():
+        line = ' '.join(node.get_text(' ', strip=True).split())
+        if not line:
+            continue
+        if node.name in ('h1', 'h2', 'h3') or re.match(r'I priset ingår|Lunchen serveras', line, re.I):
+            break
+        day = line.rstrip(':').capitalize()
+        if day in _DAYS:
+            if day in days:
+                raise ValueError('Albatross: dubblerad veckodag')
+            days[day] = []
+        elif line.casefold() == 'julbord' and list(days) == list(_DAYS) and days['Fredag']:
+            in_note = True
+        elif in_note:
+            notes.append(line)
+        elif days:
+            days[next(reversed(days))].append(re.sub(r':--+$', ':-', line))
+    if tuple(days) != _DAYS or not all(days.values()):
+        raise ValueError('Albatross: fem ifyllda vardagar krävs')
+    menu = '\n\n'.join('\n'.join([day, *dishes]) for day, dishes in days.items())
+    return menu + ('\n\nJulbord: ' + ' '.join(notes) if notes else '')
 
 
 def extract_malins_menu(html, now):

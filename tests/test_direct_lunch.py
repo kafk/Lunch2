@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from engine.direct_lunch import (
     direct_lunch_site, extract_stora_holm_menu, extract_star_bowling_menu, parse_sultan_menu,
-    extract_malins_menu,
+    extract_malins_menu, extract_albatross_menu, ALBATROSS_LUNCH, canonical_lunch_url,
 )
 
 with patch.dict('os.environ', {
@@ -30,6 +30,20 @@ class DirectLunchTests(unittest.TestCase):
         for url, expected in cases:
             with self.subTest(url=url):
                 self.assertEqual(direct_lunch_site(url), expected)
+
+    def test_albatross_uses_krog_weekdays_and_separates_booking_notes(self):
+        old = 'https://www.albatrossgolfklubb.se/aeta/'
+        self.assertEqual(canonical_lunch_url(old), ALBATROSS_LUNCH)
+        self.assertFalse(app._menu_cache_usable(dict(url=old, success=True, menu='Klubben\nShop')))
+        days = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
+        html = ('<nav>Klubben</nav><div class="lunch-menu"><h2>Lunchmeny v 51</h2>'
+                + ''.join(f'<p><strong> {d} </strong></p><p>Julbord 299:--</p>' for d in days)
+                + '<p><strong>JULBORD</strong></p><p>Förboka gärna</p></div>')
+        self.assertEqual(extract_albatross_menu(html, 51),
+                         '\n\n'.join(d + '\nJulbord 299:-' for d in days) + '\n\nJulbord: Förboka gärna')
+        for invalid in [html.replace('v 51', 'v 50'), html.replace('Fredag', 'Torsdag'), '<nav>Klubben</nav>']:
+            with self.assertRaises(ValueError):
+                extract_albatross_menu(invalid, 51)
 
     def test_malins_extracts_the_current_week_without_page_footer(self):
         html = (

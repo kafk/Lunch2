@@ -2272,6 +2272,9 @@
                 return;
             }
             if (cur === null) return;
+            if (/^(?:Julbord|Christmas buffet):/i.test(line)) {
+                notes.push(line); lastDish = null; return;
+            }
             const pm = /^(.*?)\s+(\d{2,3}):-?\s*$/.exec(line);
             lastDish = pm ? { text: pm[1], price: pm[2] + ':-' } : { text: line, price: '' };
             days[cur].push(lastDish);

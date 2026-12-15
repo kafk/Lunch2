@@ -19,7 +19,7 @@ from pypdf.errors import PdfReadError
 from engine import barrique, saras
 from engine.direct_lunch import (
     direct_lunch_site, extract_malins_menu, extract_stora_holm_menu, extract_star_bowling_menu,
-    parse_sultan_menu,
+    parse_sultan_menu, ALBATROSS_LUNCH, canonical_lunch_url, extract_albatross_menu,
 )
 from engine.delissimo import HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url
 try:
@@ -153,7 +153,7 @@ def load_urls():
             for doc in docs:
                 data = doc.to_dict()
                 urls.append({
-                    'url': data.get('url', ''),
+                    'url': canonical_lunch_url(data.get('url', '')),
                     'name': _restaurant_display_name(data.get('name', '')),
                     'enabled': data.get('enabled', True),  # Default enabled
                     'id': doc.id
@@ -192,6 +192,7 @@ def load_urls():
             urls = json.load(f)
             # Ensure enabled field exists
             for url in urls:
+                url['url'] = canonical_lunch_url(url['url'])
                 url['name'] = _restaurant_display_name(url.get('name', ''))
                 if 'enabled' not in url:
                     url['enabled'] = True
@@ -2874,6 +2875,7 @@ def enrich_menu_languages(result, lang='sv'):
 
 def scrape_url(url, name, lang='sv'):
     """Scrapa en URL och returnera menyinformation fördelat efter språk."""
+    url = canonical_lunch_url(url)
     res = _scrape_url_raw(url, name, lang=lang)
     if res and res.get('success'):
         res['menu_type'] = _configured_menu_type(url, name)
@@ -3080,6 +3082,15 @@ def _scrape_url_raw(url, name, lang='sv'):
 
         direct_site = direct_lunch_site(url)
         now = swedish_now()
+        if direct_site == 'albatross':
+            result = dict(name=name, url=url, source='Albatross Golfkrog', menu_source_url=ALBATROSS_LUNCH,
+                          scraped_at=now.strftime('%Y-%m-%d %H:%M'))
+            try:
+                menu = extract_albatross_menu(response.text, now.isocalendar().week)
+            except ValueError as error:
+                return dict(result, success=False, menu='', error=str(error))
+            return dict(result, success=True, menu=menu, menu_year=now.isocalendar().year,
+                        menu_week=now.isocalendar().week)
         if mr_tomato_url(url):
             dishes = extract_mr_tomato_dishes(soup)
             result = dict(name=name, url=url, source='HTML', scraped_at=now.strftime('%Y-%m-%d %H:%M'))
@@ -4359,6 +4370,10 @@ def _configured_menu_type(url, name):
 
 def _menu_cache_usable(menu):
     from engine.validator import menu_freshness_error
+    if direct_lunch_site(menu.get('url') or '') == 'albatross' and (
+        menu.get('menu_source_url') != ALBATROSS_LUNCH or not menu.get('menu_week')
+    ):
+        return False
     if mr_tomato_url(menu.get('url')) and not menu.get('lunch_dishes'):
         return False
     if direct_lunch_site(menu.get('url') or '') == 'star-bowling' and (
