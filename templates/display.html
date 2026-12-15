@@ -2602,6 +2602,15 @@
     }
 
     const dishPrefix = /^(?:[A-D]\d?\s*:\s*)?(vegetariskt?|vegetarisk|vego?|vegansk|vegan|fisk|kött|kyckling|sallad|soppa|burgare|streetfood|pizza|pasta|dessert|meat|fish|chicken|vegetarian|salad|soup|burger)\s*:\s*/i;
+    function dishLabel(value, isTitle = false) {
+        let text = currentLang === 'en' ? translateCulinaryText(value) : value;
+        if (isTitle && /\p{Lu}/u.test(text) && !/\p{Ll}/u.test(text)) {
+            text = text.replace(/\p{Lu}{4,}/gu, word => word.toLocaleLowerCase(currentLang));
+        }
+        text = text.replace(/^([\s"'“”‘’«(]*)(\p{Ll})/u, (_, prefix, first) => prefix + first.toLocaleUpperCase(currentLang));
+        return escapeHtml(text);
+    }
+
     function renderLunchDish(title, description = '', category = '', price = '') {
         const source = [].concat(category);
         const strip = s => s.replace(dishPrefix, (_, cat) => { source.push(cat); return ''; }).trim();
@@ -2609,9 +2618,9 @@
         description = (description || '').split('\n').map(s => s.replace(dishPrefix, '')).join(' ').trim();
         if (!title) return '';
         const tags = groupedDishTags(title, description, source);
-        const label = s => linkify(escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s));
+        const label = (s, isTitle) => linkify(dishLabel(s, isTitle));
         const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
-        return `<div class="lunch-dish"><h3>${label(title)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${price ? ` <strong>${escapeHtml(price)}</strong>` : ''}${description ? `<p>${label(description)}</p>` : ''}</div>`;
+        return `<div class="lunch-dish"><h3>${label(title,true)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${price ? ` <strong>${escapeHtml(price)}</strong>` : ''}${description ? `<p>${label(description)}</p>` : ''}</div>`;
     }
 
     function structuredDishTags(title, description = '') {
@@ -2642,12 +2651,11 @@
         const title = split ? text.slice(0, split.index) : text;
         const desc = split ? text.slice(split.index).trim() : '';
         const show = (name, categories) => {
-            const format = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
             const labels = [...new Set(categories.filter(Boolean))].map(cat => {
                 if (cat === 'Gryta') return currentLang === 'en' ? 'Stew' : cat;
                 return dishTagNames.find(pair => pair[0] === cat)?.[currentLang === 'en' ? 1 : 0];
             }).filter(Boolean);
-            return `<div class="lunch-dish"><h3>${format(name)}</h3>${labels.length ? ` <span class="lunch-tags">${labels.map(l => `<span>${escapeHtml(l)}</span>`).join('')}</span>` : ''}${desc ? `<p>${format(desc.charAt(0).toUpperCase()+desc.slice(1))}</p>` : ''}${price ? `<p>${escapeHtml(price[1])}</p>` : ''}</div>`;
+            return `<div class="lunch-dish"><h3>${dishLabel(name,true)}</h3>${labels.length ? ` <span class="lunch-tags">${labels.map(l => `<span>${escapeHtml(l)}</span>`).join('')}</span>` : ''}${desc ? `<p>${dishLabel(desc)}</p>` : ''}${price ? `<p>${escapeHtml(price[1])}</p>` : ''}</div>`;
         };
         const burgers = title.split(/\s*\/\s*/);
         if (burgers.length === 2 && burgers.every(s => /burg(?:are|er)/i.test(s))) {
@@ -2672,12 +2680,11 @@
         }
 
         if (Array.isArray(dishes) && dishes.length) {
-            const label = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
             return dishes.flatMap(d => /^(?:c[ae]+sarsallad|caesar salad)\s+(?:eller|or)\s+(?:räksallad|shrimp salad)$/i.test(d.title) ?
                 d.title.split(/\s+(?:eller|or)\s+/i).map(title=>({title,description:''})) : [d]).map(({title, description}) => {
                 const tags = groupedDishTags(title, description);
                 const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
-                return `<div class="lunch-dish"><h3>${label(title)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${description ? `<p>${label(description)}</p>` : ''}</div>`;
+                return `<div class="lunch-dish"><h3>${dishLabel(title,true)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${description ? `<p>${dishLabel(description)}</p>` : ''}</div>`;
             }).join('');
         }
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
