@@ -29,10 +29,31 @@ class FacebookMenuTests(unittest.TestCase):
         self.assertEqual((result['menu'], result['menu_week'], result['menu_source_url']),
                          (menu, 50, self.post['url']))
 
-    def test_other_sources_old_posts_and_catering_are_skipped(self):
+    def test_sunday_album_without_menu_caption(self):
+        self.now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+        first = {'image': {'uri': 'https://test.fbcdn.net/catering.jpg'}}
+        second = {'image': {'uri': 'https://test.fbcdn.net/menu.jpg'}}
+        self.post.update(time='2026-12-13T17:37:27Z', text='Julen kommer med stora steg',
+                         media=[{'mediaset_token': 'album'}, first, first, second])
+        menu = '\n\n'.join(day + '\nEn lunchrätt' for day in
+                           ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'))
+        with patch.object(le, '_image_menu', side_effect=['', menu]) as ocr:
+            result = self.read()
+        self.assertEqual((result['menu'], result['menu_week']), (menu, 51))
+        self.assertEqual([call.args[0] for call in ocr.call_args_list],
+                         [first['image']['uri'], second['image']['uri']])
+
+    def test_non_menu_and_partial_images_do_not_pass_or_exceed_budget(self):
+        self.post.update(text='', media=[{'image': {'uri': f'https://test.fbcdn.net/{i}.jpg'}} for i in range(3)])
+        with patch.object(le, '_image_menu', side_effect=['', 'Måndag\nLunchrätt']) as ocr:
+            self.assertFalse(self.read()['success'])
+            self.assertEqual(ocr.call_count, 2)
+
+    def test_other_sources_and_old_posts_are_skipped(self):
         for change in ({'facebookId': 'other'}, {'time': '2026-11-30T12:00:00Z'},
                        {'media': [{'photo_image': {'uri': 'https://example.com/image.jpg'}}]},
-                       {'text': 'Julcatering!'}, {'url': 'https://example.com/'}):
+                       {'media': [{'image': {'uri': 'https://example.com/image.jpg'}}]},
+                       {'url': 'https://example.com/'}):
             with self.subTest(change=change), patch.object(le, '_image_menu') as ocr:
                 self.session.get.return_value.json.return_value = [dict(self.post, **change)]
                 self.assertFalse(self.read()['success'])

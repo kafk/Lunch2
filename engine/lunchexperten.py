@@ -51,18 +51,32 @@ def fetch_menu(url, name, now, session):
                 published = datetime.fromisoformat((post.get('time') or '').replace('Z', '+00:00'))
             except ValueError:
                 continue
-            if (not published.tzinfo or published > now or published.astimezone(now.tzinfo).date() < earliest
-                    or not re.search(r'meny|veckans\s+lunch', post.get('text') or '', re.I)):
+            if not published.tzinfo or published > now or published.astimezone(now.tzinfo).date() < earliest:
                 continue
             for media in post.get('media') or []:
                 if not isinstance(media, dict):
                     continue
-                image = (media.get('photo_image') or {}).get('uri') or ''
-                target = urlsplit(image)
-                if target.scheme == 'https' and re.fullmatch(r'[\w.-]+\.fbcdn\.net', target.netloc):
-                    candidates.append((published, post_url, image))
-        for _, post_url, image in sorted(candidates, reverse=True)[:2]:
-            text = _image_menu(image, post_url, session, now, reasons)
+                for field in ('photo_image', 'image'):
+                    data = media.get(field)
+                    if not isinstance(data, dict) or not isinstance(data.get('uri'), str):
+                        continue
+                    image = data['uri']
+                    target = urlsplit(image)
+                    if target.scheme == 'https' and re.fullmatch(r'[\w.-]+\.fbcdn\.net', target.netloc):
+                        candidates.append((published, post_url, image))
+                        break
+        seen = set()
+        for _, post_url, image in sorted(candidates, key=lambda item: item[0], reverse=True):
+            if image in seen:
+                continue
+            if len(seen) == 2:
+                break
+            seen.add(image)
+            try:
+                text = _image_menu(image, post_url, session, now, reasons)
+            except (requests.RequestException, ValueError, KeyError, TypeError, IndexError) as error:
+                reasons.append(f'Facebook image OCR: {type(error).__name__}')
+                continue
             if text and all(re.search(rf'(?m)^{day}\n[^\n]+', text) for day in
                             ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')):
                 year, week = now.isocalendar()[:2]
