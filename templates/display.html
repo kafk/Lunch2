@@ -1904,15 +1904,16 @@
             menuGrid.innerHTML = urls.map(u => cardHtml(u, menusByName.get(u.name))).join('');
             return;
         }
-        const menuText = m => {
+        const menuRawText = m => {
             let raw = (currentLang === 'en' && m.menu_en) ? m.menu_en : (m.menu || '');
             if (isZataRestaurant(m.name, raw, m.url)) {
                 raw = filterZataText(raw, currentLang);
             } else if (isGCRestaurant(m.name, raw, m.url)) {
                 raw = filterGCText(raw, currentLang);
             }
-            return displayView === 'today' ? extractToday(raw, m.name) : raw;
+            return raw;
         };
+        const menuText = m => displayView === 'today' ? extractToday(menuRawText(m), m.name) : menuRawText(m);
 
         if (allUrls.length > 0 && menus.length === 0) {
             const searching = Boolean(restaurantSearch.value.trim());
@@ -1954,7 +1955,7 @@
                         <span class="menu-item-name">${escapeHtml(menu.name)}</span>
                         <span class="menu-item-badge ${isPdf ? 'pdf' : 'html'}">${isPdf ? 'PDF' : 'HTML'}</span>
                     </div>
-                    <div class="menu-item-content">${formatMenuContent(menuText(menu), displayView, menu.name, menu.lunch_dishes)}</div>
+                    <div class="menu-item-content">${formatMenuContent(menuRawText(menu), displayView, menu.name, menu.lunch_dishes)}</div>
                     <div class="menu-item-footer">
                         <span class="menu-item-time">${menu.scraped_at || ''}</span>
                         <div class="menu-item-status">
@@ -2234,13 +2235,20 @@
         if (mode === 'today' && order.length) {
             const t = new Date().getDay();
             const todayIdx = t === 0 ? 6 : t - 1;
-            order = days[todayIdx] ? [todayIdx] : [order[0]];
+            order = days[todayIdx] ? [todayIdx] : [];
         }
 
         const rows = items => `
             <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 5px;">
                 ${items.map(it => {
-                    return renderLunchDish(it.title, it.desc);
+                    const category = it.title.replace(/\s*\d+\s*kr.*$/i,'');
+                    const price = it.title.match(/\d+\s*kr/i)?.[0] || '';
+                    if (!it.desc || /^(?:vänder|turns?)\.?$/i.test(it.desc.trim())) {
+                        return renderLunchDish(category, currentLang==='en'?'Description unavailable':'Beskrivning saknas', /fisk|fish/i.test(category)?'Fisk':'', price);
+                    }
+                    const tags = /vegetari/i.test(category) ? ['Vegetarisk'] : [];
+                    const [d] = lunchDishParts({parts:[it.desc],tags},'Tsukihana',currentLang==='en');
+                    return renderLunchDish(d.title,d.description,d.tags,price);
                 }).join('')}
             </div>`;
 
@@ -2305,7 +2313,7 @@
         if (mode === 'today') {
             const t = new Date().getDay();
             const todayIdx = t === 0 ? 6 : t - 1;
-            order = days[todayIdx] && days[todayIdx].length ? [todayIdx] : [order[0]];
+            order = days[todayIdx]?.length ? [todayIdx] : [];
         }
         const showDayLabel = mode !== 'today';
         let html = order.map(i => `
@@ -2313,14 +2321,8 @@
                 ${showDayLabel ? `<strong class="week-day-name">${currentLang === 'en' ? WEEKDAYS_EN[i] : WEEKDAYS[i]}:</strong>` : ''}
                 <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 4px;">
                     ${days[i].map(d => {
-                        const trText = tr(d.text);
-                        const cat = detectDishCategory(d.text);
-                        return `
-                            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;">
-                                <span class="week-dishes-text">${cat ? `<strong class="category-label">${cat}:</strong> ` : ''}${linkify(escapeHtml(trText))}</span>
-                                ${d.price ? `<strong style="white-space: nowrap; color: var(--ink-black); font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 13.5px;">${d.price}</strong>` : ''}
-                            </div>
-                        `;
+                        const [dish] = lunchDishParts({parts:[d.text], tags:[]}, 'Albatross', currentLang==='en');
+                        return renderLunchDish(dish.title, dish.description, dish.tags, d.price);
                     }).join('')}
                 </div>
             </div>
@@ -2544,7 +2546,8 @@
     const dishTagNames = [
         ['Pasta','Pasta'], ['Pizza','Pizza'], ['Sallad','Salad'], ['Burgare','Burger'],
         ['Soppa','Soup'], ['Kött','Meat'], ['Fisk','Fish'], ['Kyckling','Chicken'],
-        ['Vegetarisk','Vegetarian'], ['Vegansk','Vegan'], ['Skaldjur','Seafood'], ['Streetfood','Streetfood'], ['Dessert','Dessert']
+        ['Vegetarisk','Vegetarian'], ['Vegansk','Vegan'], ['Skaldjur','Seafood'], ['Streetfood','Streetfood'], ['Dessert','Dessert'],
+        ['Grill','Grill'], ['Gryta','Stew'], ['Risotto','Risotto'], ['Bowl','Bowl'], ['Buffé','Buffet'], ['Julbord','Christmas buffet'], ['Falafel','Falafel'], ['Nudlar','Noodles'], ['Smörgås','Sandwich'], ['Husman','Home-style']
     ];
     function canonicalDishTag(value) {
         const key = String(value || '').trim().toLowerCase().replace(/^(?:veg|vego|veggie|vegetariskt|veckans vegetariska|veckans gröna)$/, 'vegetarisk').replace(/^street$/, 'streetfood');
@@ -2565,10 +2568,10 @@
         if (named) tags.add(canonicalDishTag(named[1]));
         if (/^(?:dessert|fredagsmys):/i.test(title) || /vaniljglass|äppelpaj/i.test(main)) tags.add('Dessert');
         if (!/\b(?:eller|or|valfri|kan fås|kan göras|utan|without|inte|ej)\b/i.test(text)) {
-            const meat = /(?:oxfilé|köttfärs|nötfärs|fläsk|ryggbiff|högrev|hjortstek|pannbiff|gårdsgris|bacon|pancetta|salsiccia|skinka|salami|entrecôte|\bbeef\b|\bpork\b)/i.test(text);
+            const meat = /(?:oxfilé|köttfärs|nötfärs|fläsk|ryggbiff|högrev|hjortstek|pannbiff|gårdsgris|rapsgris|bacon|pancetta|salsiccia|skinka|salami|entrec[oô]te|schnitzel|bolognese|falukorv|kalvfärs|lammfärs|biff à la|biff a la|\bbeef\b|\bpork\b)/i.test(text);
             const chicken = /kyckling|chi(?:ck|k)en|drumsticks/i.test(text);
-            const fish = /\b(?:fisk|fish|lax|salmon|torsk|cod|kolja|sej|kummel|haddock)/i.test(text);
-            const shellfish = /skaldjur|räkor|scampi|musslor|prawns|shrimp|mussels/i.test(text);
+            const fish = /(?:fisk|\bfish|\blax|salmon|torsk|\bcod|kolja|\bsej|kummel|haddock|havsöring|havsabborre|sea bass|regnbågslax|strömming)/i.test(text);
+            const shellfish = /skaldjur|räkor|räksallad|scampi|muss(el|lor)|prawns|shrimp|mussels/i.test(text);
             const vegetarian = /^(?:veg(?:o)?|vegetarian|vegetarisk[at]?)\b/i.test(title) || /\((?:vegetarisk[t]?|vegetarian)\)/i.test(text);
             if (meat || chicken || fish || shellfish) {
                 tags.delete('Vegetarisk');
@@ -2646,6 +2649,8 @@
         return show(title, categories);
     }
 
+    {% include 'menu_sections.js' %}
+
     function formatMenuContent(text, viewMode, restaurantName, dishes) {
         if (!text) {
             const emptyMsg = I18N[currentLang]?.noMenu || 'Ingen meny tillgänglig';
@@ -2654,8 +2659,9 @@
 
         if (Array.isArray(dishes) && dishes.length) {
             const label = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
-            return dishes.map(({title, description}) => {
-                const tags = structuredDishTags(title, description);
+            return dishes.flatMap(d => /^(?:c[ae]+sarsallad|caesar salad)\s+(?:eller|or)\s+(?:räksallad|shrimp salad)$/i.test(d.title) ?
+                d.title.split(/\s+(?:eller|or)\s+/i).map(title=>({title,description:''})) : [d]).map(({title, description}) => {
+                const tags = groupedDishTags(title, description);
                 const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
                 return `<div class="lunch-dish"><h3>${label(title)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${description ? `<p>${label(description)}</p>` : ''}</div>`;
             }).join('');
@@ -2663,7 +2669,6 @@
         const catPrefixStripRe = /^(?:[A-Z]\s*:\s*)?(Vegetariskt|Vegetarisk|Vego|Veg|Fisk|Kött|Streetfood|Pasta|Sallad|Burgare|Soppa|Kyckling|Meat|Fish|Vegetarian|Vegan|Salad|Burger|Soup)\s*:\s*/i;
 
         const mode = viewMode || displayView || 'week';
-        text = precleanMenu(text, restaurantName);
         if (restaurantName && /tsukihana/i.test(restaurantName)) {
             const tsukiHtml = formatTsukihana(text, mode);
             if (tsukiHtml) return tsukiHtml;
@@ -2673,6 +2678,12 @@
             if (albHtml) return albHtml;
         }
         const isTildas = restaurantName && /tilda/i.test(restaurantName);
+        if (!isTildas) {
+            const {sections,notes} = lunchSections(text, restaurantName, mode, (new Date().getDay()+6)%7, currentLang==='en');
+            const content = sections.map(s => `<div class="week-day-row">${s.label ? `<strong class="week-day-name">${escapeHtml(s.label)}</strong>`:''}${s.dishes.map(d=>renderLunchDish(d.title, [d.windowLabel,d.description].filter(Boolean).join(': '),d.tags,d.price)).join('')}</div>`).join('');
+            return (content || escapeHtml(I18N[currentLang].noTodayMenu)) + (notes.length ? `<p class="week-dishes-text">${escapeHtml(notes.join(' '))}</p>` : '');
+        }
+        text = precleanMenu(text, restaurantName);
         const isTheGrill = restaurantName && /the\s*grill/i.test(restaurantName);
         const isBistro = restaurantName && /bistro/i.test(restaurantName);
         const isZata = isZataRestaurant(restaurantName, text);

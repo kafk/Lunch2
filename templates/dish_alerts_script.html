@@ -41,6 +41,13 @@ function updateDishAlerts() {
             const texts = new Set([m.menu_sv || m.menu, m.menu_en].filter(Boolean));
             const matches = new Set();
             for (const text of texts) {
+                if (!/tilda|tsukihana|albatross|mr tomato/i.test(m.name)) {
+                    const parsed = lunchSections(text,m.name,'today',day-1,text===m.menu_en);
+                    if (!parsed.dated && m.menu_date !== date && fetched !== date) continue;
+                    const rows = parsed.sections.flatMap(s=>s.dishes.map(d=>dishNorm(`${d.title} ${d.description}`)));
+                    for (const term of dishTerms) if (rows.some(row=>row.includes(dishNorm(term)))) matches.add(term);
+                    continue;
+                }
                 const {daysText, weeklyText} = extractWeeklySection(text,m.name);
                 const lines = daysText.split('\n');
                 const hasDays = lines.some(l=>dishDay(l) !== -1);
