@@ -53,7 +53,7 @@
     </div>
 
     <div class="restaurant-search">
-        <input type="search" id="restaurantSearch" aria-label="Sök restaurang" placeholder="Sök restaurang" oninput="renderViews()">
+        <input type="search" id="restaurantSearch" aria-label="Sök restaurang eller maträtt" placeholder="Sök restaurang eller maträtt" oninput="renderViews()">
         <div class="day-week-toggle-container">
             <button id="disp-btn-today" class="day-toggle-btn active" onclick="setDisplayView('today')">Idag</button>
             <button id="disp-btn-week" class="day-toggle-btn" onclick="setDisplayView('week')">Vecka</button>
@@ -984,8 +984,8 @@
             table: "Tabell",
             compact: "Kompakt",
             favorites: "Favoriter",
-            search: "Sök restaurang",
-            noMatches: "Ingen restaurang matchar din sökning",
+            search: "Sök restaurang eller maträtt",
+            noMatches: "Ingen restaurang eller maträtt matchar din sökning",
             restaurantCount: n => `${n} ${n === 1 ? 'restaurang' : 'restauranger'}`,
             emptyFavTitle: "Inga favoriter sparade",
             emptyFavDesc: "Klicka på hjärtat på valfritt restaurangkort för att spara dina favoriter här.",
@@ -1013,8 +1013,8 @@
             table: "Table",
             compact: "Compact",
             favorites: "Favorites",
-            search: "Search restaurants",
-            noMatches: "No restaurants match your search",
+            search: "Search restaurants or dishes",
+            noMatches: "No restaurants or dishes match your search",
             restaurantCount: n => `${n} restaurant${n === 1 ? '' : 's'}`,
             emptyFavTitle: "No favorites saved",
             emptyFavDesc: "Click the heart icon on any restaurant card to save your favorites here.",
@@ -1870,14 +1870,42 @@
         renderViews();
     }
 
-    function getVisibleUrls() {
-        const query = restaurantSearch.value.trim().toLocaleLowerCase();
+    function menuRawText(m) {
+        const raw = (currentLang === 'en' && m.menu_en) ? m.menu_en : (m.menu || '');
+        if (isZataRestaurant(m.name, raw, m.url)) return filterZataText(raw, currentLang);
+        if (isGCRestaurant(m.name, raw, m.url)) return filterGCText(raw, currentLang);
+        return raw;
+    }
+
+    const menuSearchCache = new WeakMap();
+    const normalizeSearch = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+
+    function searchableDishes(menu, key) {
+        let cached = menuSearchCache.get(menu);
+        if (!cached || cached.key !== key) {
+            const template = document.createElement('template');
+            template.innerHTML = formatMenuContent(menuRawText(menu), displayView, menu.name, menu.lunch_dishes);
+            const rows = Array.from(template.content.querySelectorAll('.lunch-dish'), dish =>
+                normalizeSearch(Array.from(dish.querySelectorAll('h3, p, .lunch-tags span, strong'), el => el.textContent).join(' ')));
+            cached = {key, rows};
+            menuSearchCache.set(menu, cached);
+        }
+        return cached.rows;
+    }
+
+    function getVisibleUrls(menusByName) {
+        const terms = normalizeSearch(restaurantSearch.value).split(/\s+/).filter(Boolean);
+        const key = `${currentLang}:${displayView}:${new Date().toDateString()}`;
         const visibleUrls = allUrls.filter(urlEntry => {
             // 1. Admin toggle precedence: if disabled in admin, NEVER show!
             if (urlEntry.enabled === false) return false;
             // 2. Favorites filter: if active, must be in favorites
             if (onlyFavorites && !isFavorite(urlEntry.name)) return false;
-            return urlEntry.name.toLocaleLowerCase().includes(query);
+            const name = normalizeSearch(urlEntry.name);
+            const remaining = terms.filter(term => !name.includes(term));
+            if (!remaining.length) return true;
+            const menu = menusByName.get(urlEntry.name);
+            return menu?.success && searchableDishes(menu, key).some(row => remaining.every(term => row.includes(term)));
         });
 
         // Placera favoriter överst bland korten, med den senast tillagda favoriten först
@@ -1895,8 +1923,8 @@
 
     function renderViews() {
         updateDishAlerts();
-        const urls = getVisibleUrls();
         const menusByName = new Map(allMenus.map(menu => [menu.name, menu]));
+        const urls = getVisibleUrls(menusByName);
         const menus = urls.map(u => menusByName.get(u.name)).filter(Boolean);
         const t = I18N[currentLang] || I18N.sv;
         restaurantCount.textContent = t.restaurantCount(loadingPlaceholders ? urls.length : menus.length);
@@ -1904,15 +1932,6 @@
             menuGrid.innerHTML = urls.map(u => cardHtml(u, menusByName.get(u.name))).join('');
             return;
         }
-        const menuRawText = m => {
-            let raw = (currentLang === 'en' && m.menu_en) ? m.menu_en : (m.menu || '');
-            if (isZataRestaurant(m.name, raw, m.url)) {
-                raw = filterZataText(raw, currentLang);
-            } else if (isGCRestaurant(m.name, raw, m.url)) {
-                raw = filterGCText(raw, currentLang);
-            }
-            return raw;
-        };
         const menuText = m => displayView === 'today' ? extractToday(menuRawText(m), m.name) : menuRawText(m);
 
         if (allUrls.length > 0 && menus.length === 0) {
@@ -2093,12 +2112,7 @@
                     <span class="spin" style="width:24px;height:24px;border-width:3px;"></span>
                 </div>
             </div>`;
-        let activeText = (currentLang === 'en' && menu.menu_en) ? menu.menu_en : (menu.menu || '');
-        if (isZataRestaurant(menu.name, activeText, menu.url)) {
-            activeText = filterZataText(activeText, currentLang);
-        } else if (isGCRestaurant(menu.name, activeText, menu.url)) {
-            activeText = filterGCText(activeText, currentLang);
-        }
+        const activeText = menuRawText(menu);
         return `
             <div class="lab-card ${menu.success ? 'lab-success' : 'lab-failed'}" id="disp-card-${escapeHtml(u.name).replace(/\s/g,'_')}">
                 <div class="lab-card-header">
