@@ -71,6 +71,14 @@ class KvartersmenynApifyTests(unittest.TestCase):
         self.html = self.html.replace('Fredag'.encode(), b'')
         self.assertEqual(self.fetch(), '')
 
+    def test_arya_uppercase_weekday_headings(self):
+        days = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
+        self.html = ('<p>VECKA 47, 2026</p><div class="meny">' + ''.join(
+            f'<strong>{day.upper()}</strong><br>Knaperstekt fläsk med raggmunkar<br>'
+            for day in days) + '</div>').encode()
+        result = self.fetch()
+        self.assertEqual(result.split('\n\n'), [day + '\nKnaperstekt fläsk med raggmunkar' for day in days])
+
     def test_wrong_or_duplicate_restaurant_rejected(self):
         self.assertEqual(self.fetch([{'url': 'https://other.example/', 'htmlUrl': self.html_url}]), '')
         self.session.reset_mock()

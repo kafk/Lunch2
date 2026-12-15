@@ -1941,9 +1941,11 @@ def _kvartersmenyn_parse_html(content, reasons, require_current_date=False):
     for line in lines:
         if not line:
             continue
-        if line in ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag') and out:
-            out.append('')
-            out.append(line)
+        weekday = line.rstrip(':').strip().capitalize()
+        if weekday in ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag'):
+            if out:
+                out.append('')
+            out.append(weekday)
             continue
         cleaned_l = re.sub(r'^[A-Ea-e]\s*[:.]\s*', '', line)
         cleaned_l = re.sub(r'^\d+\s*[:.)]\s*', '', cleaned_l)
@@ -1954,7 +1956,7 @@ def _kvartersmenyn_parse_html(content, reasons, require_current_date=False):
             cleaned_l = 'Dessert: Bjuds på fredagsfika'
         out.append(cleaned_l)
     text = '\n'.join(out).strip()
-    days = sum(1 for d in ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag') if d in text)
+    days = len(set(re.findall(r'(?m)^(måndag|tisdag|onsdag|torsdag|fredag)\b', text.casefold())))
     if days < 2 or (require_current_date and not _complete_weekday_menu(text)):
         reasons.append('Kvartersmenyn: menu lacks complete weekday sections')
         return ''

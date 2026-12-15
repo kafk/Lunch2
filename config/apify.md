@@ -62,6 +62,9 @@ Expired image links require a fresh scheduled task run.
 
 ## Kvartersmenyn and Saras: Ferraris Kök, Arya and Saras Husmanskost
 
+Kvartersmenyn weekday headings are case-insensitive (`TISDAG` and `Tisdag`
+are equivalent). Saved menus still require the current week and all five weekdays.
+
 The optional Kvartersmenyn provider reads the latest successful run of a
 separate `apify/website-content-crawler` task. It does not start paid runs
 from visitor requests. Configure the task with the Ferraris and Arya subdomain
