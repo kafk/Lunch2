@@ -51,6 +51,22 @@ class DirectLunchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
             extract_malins_menu(mislabeled.replace('4 december', '3 december'), NOW)
 
+    def test_malins_julbord_without_salad_buffet(self):
+        now = NOW.replace(month=12, day=15)
+        html = ('<div class="h24_collection"><h2>Lunch v 50</h2>'
+                '<p>Måndag 14 december</p><p>Stängt</p>'
+                '<p>Tisdag 15 december</p><p>Julbord</p><p>Pris 350 kr</p>'
+                '<p>Onsdag 16 december</p><p>Julbord</p><p>Pris 350 kr <b>FULLBOKAT</b></p>'
+                '<p>Torsdag 17 december</p><p>Julbord</p><p>Pris 350 kr</p>'
+                '<p>Fredag 18 december</p><p>Julbord</p><p>Pris 350 kr</p>'
+                '<p>FULLBOKAT EFTER KL 13.00</p><p>Öppettider 11.00-13.30</p></div>')
+        menu = extract_malins_menu(html, now)
+        self.assertTrue(menu.startswith('Lunch v 51\nMåndag 14 december\nStängt'))
+        self.assertIn('Onsdag 16 december\nJulbord\nPris 350 kr\nFULLBOKAT\nTorsdag', menu)
+        self.assertTrue(menu.endswith('Fredag 18 december\nJulbord\nPris 350 kr\nFULLBOKAT EFTER KL 13.00'))
+        with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
+            extract_malins_menu(html.replace('18 december', '11 december'), now)
+
     def test_stora_holm_extracts_only_current_week_and_all_weekdays(self):
         html = (
             '<main><h2>VECKA 49, 30 november-4 december</h2>'

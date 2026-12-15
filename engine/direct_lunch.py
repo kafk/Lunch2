@@ -52,15 +52,18 @@ def extract_malins_menu(html, now):
     start = next((index for index, line in enumerate(lines) if line == heading.get_text(' ', strip=True)), None)
     end = next(
         (index for index in range((start or 0) + 1, len(lines))
-         if lines[index].casefold().startswith('skafferiets plocksalladsbuffe')),
-        None,
+         if lines[index].casefold().startswith(('skafferiets plocksalladsbuff', 'öppettider',
+                                                'välkomna önskar', 'prenumerera på vår lunchmeny'))),
+        len(lines),
     )
-    if start is None or end is None:
+    if start is None:
         raise ValueError('Malins Skafferis aktuella veckomeny kunde inte avgränsas')
     menu = lines[start:end]
     if not all(re.search(rf'(?im)^{day}\b', '\n'.join(menu)) for day in _DAYS):
         raise ValueError('Malins Skafferis meny saknar en eller flera vardagar')
-    if int(match.group(1)) != week_number:
+    if int(match.group(1)) != week_number or not (
+        end < len(lines) and lines[end].casefold().startswith('skafferiets plocksalladsbuff')
+    ):
         months = ('januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli',
                   'augusti', 'september', 'oktober', 'november', 'december')
         monday = now.date() - timedelta(days=now.weekday())
