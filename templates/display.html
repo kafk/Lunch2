@@ -1568,6 +1568,11 @@
         // För alla andra restauranger med kategoriserade rätter (Saras, Ferraris, Kock & Rock, Arya etc.)
         // får inte "Kött:" tolkas som början på en veckomeny!
         const isTildas = restaurantName && /tilda/i.test(restaurantName);
+        if (isTildas) {
+            const heading = /^\s*LUNCH\s+V\.?\s*\d+\s*$/im.exec(cleaned);
+            if (heading) return {daysText: cleaned.slice(0, heading.index).trim(),
+                weeklyText: cleaned.slice(heading.index + heading[0].length).trim(), noteText};
+        }
         const weeklyHeaderRegex = isTildas
             ? /(?:^|\n)\s*(?:LUNCH\s*V\d+[^\n]*)?(?:(VECKANS[^\n:]*|HELA\s+VECKAN|STÅENDE\s+MENY|WEEKLY[^\n:]*|(?:KÖTT|FISK|PASTA|SALLAD|BURGARE)\s*[:/]|KÖTT\s+[/❖])|LUNCH\s*V\d+)/i
             : /(?:^|\n)\s*(?:LUNCH\s*V\d+[^\n]*)?(?:(VECKANS[^\n:]*|HELA\s+VECKAN|STÅENDE\s+MENY|WEEKLY[^\n:]*|ALLTID\s+HOS[^\n:]*)|LUNCH\s*V\d+)/i;
@@ -1644,6 +1649,16 @@
 
     function parseTildasWeekly(weeklyText, lang) {
         if (!weeklyText) return [];
+        // A standalone section name belongs to the dish, even if its inline category is different.
+        const sections = [];
+        let section = '';
+        for (const raw of weeklyText.split('\n')) {
+            const line = raw.trim();
+            if (!line) continue;
+            if (canonicalDishTag(line)) section = canonicalDishTag(line);
+            else if (section) sections.push({label: section, content: line});
+        }
+        if (sections.length && canonicalDishTag(weeklyText.trim().split('\n')[0])) return sections;
         let cleaned = weeklyText.replace(/^(?:LUNCH\s*V\d+|VECKANS(?:\s+[A-ZÅÄÖa-z]+)*|HELA\s+VECKAN|STÅENDE\s+MENY|WEEKLY(?:\s+[A-ZÅÄÖa-z]+)*)\s*/i, '').trim();
         cleaned = cleaned.replace(/Lunch serveras vardagar[\s\S]*?(?:ändringar i lunchmenyn\.?|ändringar\.?|\.|$)/gi, '')
                          .replace(/Vi reserverar oss för[\s\S]*?(?:ändringar i lunchmenyn\.?|\.|$)/gi, '').trim();
@@ -2599,6 +2614,38 @@
         return tags;
     }
 
+    function renderTildasDish(line, section = '') {
+        const tags = [section];
+        let text = line.replace(/^[❖•\s]+/, '').replace(dishPrefix, (_, cat) => {
+            tags.push(cat); return '';
+        }).replace(/\s+/g, ' ').trim();
+        const price = text.match(/\s+(\d+\s*kr(?:\s*\/\s*\d+\s*kr)?)\s*$/i);
+        if (price) text = text.slice(0, price.index).trim();
+        const split = /\s+(?=(?:med|with|serveras|served|toppad|topped)\b)/i.exec(text);
+        const title = split ? text.slice(0, split.index) : text;
+        const desc = split ? text.slice(split.index).trim() : '';
+        const show = (name, categories) => {
+            const format = s => escapeHtml(currentLang === 'en' ? translateCulinaryText(s) : s);
+            const labels = [...new Set(categories.filter(Boolean))].map(cat => {
+                if (cat === 'Gryta') return currentLang === 'en' ? 'Stew' : cat;
+                return dishTagNames.find(pair => pair[0] === cat)?.[currentLang === 'en' ? 1 : 0];
+            }).filter(Boolean);
+            return `<div class="lunch-dish"><h3>${format(name)}</h3>${labels.length ? ` <span class="lunch-tags">${labels.map(l => `<span>${escapeHtml(l)}</span>`).join('')}</span>` : ''}${desc ? `<p>${format(desc.charAt(0).toUpperCase()+desc.slice(1))}</p>` : ''}${price ? `<p>${escapeHtml(price[1])}</p>` : ''}</div>`;
+        };
+        const burgers = title.split(/\s*\/\s*/);
+        if (burgers.length === 2 && burgers.every(s => /burg(?:are|er)/i.test(s))) {
+            return burgers.map(name => /^halloumi\s*burg(?:are|er)$/i.test(name)
+                ? show(name, ['Burgare','Vegetarisk']) : show(name, ['Burgare', ...(/bacon/i.test(name) ? ['Kött'] : [])])).join('');
+        }
+        const categories = tags.map(canonicalDishTag).filter(Boolean);
+        if (/räkor|räksallad|shrimps?|prawns?/i.test(title)) {
+            return show(title, [...categories.filter(c => c !== 'Fisk'), 'Skaldjur']);
+        }
+        if (/^halloumi\s*burg(?:are|er)$/i.test(title)) return show(title, ['Burgare','Vegetarisk']);
+        if (/gryta\b/i.test(title)) categories.push('Gryta');
+        return show(title, categories);
+    }
+
     function formatMenuContent(text, viewMode, restaurantName, dishes) {
         if (!text) {
             const emptyMsg = I18N[currentLang]?.noMenu || 'Ingen meny tillgänglig';
@@ -2776,7 +2823,7 @@
                         html += `
                             <div class="week-day-row">
                                 ${showDayLabel ? `<strong class="week-day-name">${dayDisplay}:</strong>` : ''}
-                                ${renderDayRows(dayRaw, restaurantName)}
+                                ${isTildas ? dayRaw.split('\n').filter(l => l.trim()).map(l => renderTildasDish(l)).join('') : renderDayRows(dayRaw, restaurantName)}
                             </div>
                         `;
                     }
@@ -2817,11 +2864,11 @@
                 // Tildas and only Tildas: separate row for each section (Kött, Fisk, Pasta, Sallad, Burgare)
                 const tildasCats = parseTildasWeekly(weeklyText, currentLang);
                 if (tildasCats.length > 0) {
+                    html += `<strong class="week-day-name">${currentLang === 'en' ? 'All week' : 'Hela veckan'}</strong>`;
                     tildasCats.forEach(cat => {
                         html += `
                             <div class="week-day-row">
-                                <strong class="category-label">${cat.label}:</strong>
-                                <span class="week-dishes-text">${linkify(escapeHtml(cat.content))}</span>
+                                <div>${renderTildasDish(cat.content, cat.label)}</div>
                             </div>
                         `;
                     });
