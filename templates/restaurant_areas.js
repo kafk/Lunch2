@@ -3,7 +3,7 @@ const restaurantAreas = new Map(Object.entries({
     'AE - Nordic Taste Lab': 'Rambergsstaden',
     'Albatross Lunch': 'Skogome',
     'Arya': 'Brunnsbo',
-    'Backside': 'Gamlestaden',
+    'Backside': 'Mölndal',
     'Barrique': 'Heden',
     'Bistro Lindholmen': 'Lindholmen',
     'Conqrete': 'Mölndal',
