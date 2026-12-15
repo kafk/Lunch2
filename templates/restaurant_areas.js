@@ -1,0 +1,45 @@
+// Display labels only: menu matching, saved favourites and deep links use the original name.
+const restaurantAreas = new Map(Object.entries({
+    'AE - Nordic Taste Lab': 'Rambergsstaden',
+    'Albatross Lunch': 'Skogome',
+    'Arya': 'Brunnsbo',
+    'Backside': 'Gamlestaden',
+    'Barrique': 'Heden',
+    'Bistro Lindholmen': 'Lindholmen',
+    'Conqrete': 'Mölndal',
+    'Delissimo Gamlestan': 'Gamlestan',
+    'Divan': 'Kvillebäcken',
+    'Ferraris Kök': 'Högsbo',
+    'GC': 'Rambergsstaden',
+    'Grand Central (GC)': 'Rambergsstaden',
+    'Kock & Rock': 'Mölndal',
+    'Kooperativet': 'Lindholmen',
+    'Lunchlabbet': 'Säve',
+    'Malins Skafferi': 'Nya Varvet',
+    'Mat & Potatis': 'Hisings Backa',
+    'Mr Tomato': 'Rambergsstaden',
+    'Nya Etage': 'Mölndal',
+    'Nya Lunchexperten': 'Aröd',
+    'Restaurang Gourmé': 'Tuve',
+    'Restaurang Tegel': 'Krokslätt, Mölndal',
+    'Restaurang Zäta': 'Lundby',
+    'Roots': 'Lundby',
+    'Sankt Jörgen': 'Sankt Jörgen',
+    'Sankt Jörgen Park': 'Sankt Jörgen',
+    'Saras Husmanskost': 'Ringön',
+    'Saras Kolgruvegatan': 'Ringön',
+    'Star Bowling': 'Stampen',
+    'Stora Holm Säteri': 'Stora Holm',
+    'Sultan Grill': 'Backaplan',
+    'Tegel': 'Krokslätt, Mölndal',
+    'The Grill': 'Kvillebäcken',
+    'Tildas Restaurang': 'Rambergsstaden',
+    'Tsukihana': 'Torslanda',
+    'West End Arendal': 'Arendal',
+    'ZÄTA': 'Lundby',
+}));
+
+function restaurantTitle(name) {
+    const area = restaurantAreas.get(name);
+    return area && !name.includes(area) ? `${name} – ${area}` : name;
+}

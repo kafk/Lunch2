@@ -53,7 +53,7 @@
     </div>
 
     <div class="restaurant-search">
-        <input type="search" id="restaurantSearch" aria-label="Sök restaurang eller maträtt" placeholder="Sök restaurang eller maträtt" oninput="renderViews()">
+        <input type="search" id="restaurantSearch" aria-label="Sök restaurang, område eller maträtt" placeholder="Sök restaurang, område eller maträtt" oninput="renderViews()">
         <div class="day-week-toggle-container">
             <button id="disp-btn-today" class="day-toggle-btn active" onclick="setDisplayView('today')">Idag</button>
             <button id="disp-btn-week" class="day-toggle-btn" onclick="setDisplayView('week')">Vecka</button>
@@ -984,7 +984,7 @@
             table: "Tabell",
             compact: "Kompakt",
             favorites: "Favoriter",
-            search: "Sök restaurang eller maträtt",
+            search: "Sök restaurang, område eller maträtt",
             noMatches: "Ingen restaurang eller maträtt matchar din sökning",
             restaurantCount: n => `${n} ${n === 1 ? 'restaurang' : 'restauranger'}`,
             emptyFavTitle: "Inga favoriter sparade",
@@ -1013,7 +1013,7 @@
             table: "Table",
             compact: "Compact",
             favorites: "Favorites",
-            search: "Search restaurants or dishes",
+            search: "Search restaurants, areas or dishes",
             noMatches: "No restaurants or dishes match your search",
             restaurantCount: n => `${n} restaurant${n === 1 ? '' : 's'}`,
             emptyFavTitle: "No favorites saved",
@@ -1877,6 +1877,8 @@
         return raw;
     }
 
+    {% include 'restaurant_areas.js' %}
+
     const menuSearchCache = new WeakMap();
     const normalizeSearch = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 
@@ -1901,7 +1903,7 @@
             if (urlEntry.enabled === false) return false;
             // 2. Favorites filter: if active, must be in favorites
             if (onlyFavorites && !isFavorite(urlEntry.name)) return false;
-            const name = normalizeSearch(urlEntry.name);
+            const name = normalizeSearch(restaurantTitle(urlEntry.name));
             const remaining = terms.filter(term => !name.includes(term));
             if (!remaining.length) return true;
             const menu = menusByName.get(urlEntry.name);
@@ -1971,7 +1973,7 @@
             return `
                 <div class="menu-item">
                     <div class="menu-item-header">
-                        <span class="menu-item-name">${escapeHtml(menu.name)}</span>
+                        <span class="menu-item-name">${escapeHtml(restaurantTitle(menu.name))}</span>
                         <span class="menu-item-badge ${isPdf ? 'pdf' : 'html'}">${isPdf ? 'PDF' : 'HTML'}</span>
                     </div>
                     <div class="menu-item-content">${formatMenuContent(menuRawText(menu), displayView, menu.name, menu.lunch_dishes)}</div>
@@ -1988,7 +1990,7 @@
 
         menuTable.innerHTML = menus.map(menu => `
             <tr>
-                <td class="table-restaurant">${escapeHtml(menu.name)}</td>
+                <td class="table-restaurant">${escapeHtml(restaurantTitle(menu.name))}</td>
                 <td class="table-menu">${linkify(highlightWeekdays(escapeHtml(menuText(menu)).replace(/\n/g, '<br>')))}</td>
                 <td class="table-source">${menu.source ? escapeHtml(menu.source.substring(0, 25)) : '-'}</td>
             </tr>
@@ -1997,7 +1999,7 @@
         compactList.innerHTML = menus.map((menu, i) => `
             <div class="compact-item" onclick="toggleCompact(this, event)">
                 <div class="compact-header">
-                    <span class="compact-name"><span class="compact-dot"></span>${escapeHtml(menu.name)}</span>
+                    <span class="compact-name"><span class="compact-dot"></span>${escapeHtml(restaurantTitle(menu.name))}</span>
                     <a href="${escapeHtml(menu.website_url || menu.url)}" target="_blank" class="compact-link" onclick="event.stopPropagation()">
                         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
@@ -2020,7 +2022,7 @@
     }
 
     function openModal(name, content) {
-        modalTitle.textContent = name;
+        modalTitle.textContent = restaurantTitle(name);
         modalBody.textContent = content;
         modal.classList.add('active');
     }
@@ -2035,7 +2037,7 @@
         const menu = allMenus.find(item => item.name === name);
         if (!menu) return;
         const t = I18N[currentLang] || I18N.sv;
-        modalTitle.textContent = name;
+        modalTitle.textContent = restaurantTitle(name);
         modalBody.innerHTML = `<p class="loading-text">${t.loading}</p>`;
         modal.classList.add('active');
         try {
@@ -2100,7 +2102,7 @@
             <div class="lab-card lab-testing" id="disp-card-${escapeHtml(u.name).replace(/\s/g,'_')}">
                 <div class="lab-card-header">
                     <div class="lab-card-title-group">
-                        <div class="lab-card-name">${escapeHtml(u.name)}</div>
+                        <div class="lab-card-name">${escapeHtml(restaurantTitle(u.name))}</div>
                         <div class="lab-card-domain"><a href="${escapeHtml(u.url)}" target="_blank" onclick="event.stopPropagation()">${domain}</a></div>
                     </div>
                     <div class="lab-card-actions">
@@ -2117,7 +2119,7 @@
             <div class="lab-card ${menu.success ? 'lab-success' : 'lab-failed'}" id="disp-card-${escapeHtml(u.name).replace(/\s/g,'_')}">
                 <div class="lab-card-header">
                     <div class="lab-card-title-group" data-name="${escapeHtml(menu.name)}" onclick="openRestaurantModalByName(this.getAttribute('data-name'), event)">
-                        <div class="lab-card-name">${escapeHtml(menu.name)}</div>
+                        <div class="lab-card-name">${escapeHtml(restaurantTitle(menu.name))}</div>
                         <div class="lab-card-domain"><a href="${escapeHtml(menu.url)}" target="_blank" onclick="event.stopPropagation()">${domain}</a></div>
                     </div>
                     <div class="lab-card-actions">
