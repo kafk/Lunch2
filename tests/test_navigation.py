@@ -20,10 +20,16 @@ class NavigationTests(unittest.TestCase):
         self.addCleanup(db_patch.stop)
 
     def test_home_and_display_bookmarks_show_display_view(self):
+        bookmark = self.client.get('/display?lang=en&q=a%26b')
+        self.assertEqual(bookmark.status_code, 301)
+        self.assertEqual(bookmark.headers['Location'], '/?lang=en&q=a%26b')
         for path in ('/', '/display'):
             with self.subTest(path=path):
-                response = self.client.get(path)
+                response = self.client.get(path, follow_redirects=True)
                 self.assertEqual(response.status_code, 200)
+                self.assertIn('<title>Dagens lunch på ett ställe | Lunchdejt</title>'.encode(), response.data)
+                self.assertIn(b'<meta name="description"', response.data)
+                self.assertIn(b'<link rel="canonical" href="https://www.lunchdejt.se/">', response.data)
                 self.assertIn(b'id="compactView"', response.data)
                 self.assertIn(b'id="cardsView" class="view-container active"', response.data)
                 self.assertIn(b'id="favFilterBtn"', response.data)

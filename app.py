@@ -3323,6 +3323,11 @@ def _scrape_url_raw(url, name, lang='sv'):
         }
 
 @app.route('/display')
+def display_bookmark():
+    query = request.query_string.decode('latin-1')
+    return redirect(url_for('display') + ('?' + query if query else ''), code=301)
+
+
 @app.route('/')
 def display():
     """Huvudsida - visa lunchmenyer."""

@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}Lunchdejt{% endblock %}
+{% block title %}Dagens lunch på ett ställe | Lunchdejt{% endblock %}
+{% block styles %}
+<meta name="description" content="Se dagens rätter och veckans lunchmenyer från restauranger i Göteborg och Mölndal. Sök efter restaurang, område eller maträtt.">
+<link rel="canonical" href="https://www.lunchdejt.se/">
+{% endblock %}
 
 {% block content %}
 <div class="gazette-wrapper">
@@ -8,7 +12,7 @@
 <div class="header">
     <div class="header-left">
         <div class="header-info">
-            <h1 class="header-temp" id="headerTitle" style="font-size: 32px;">Lunchöversikt</h1>
+            <h1 class="header-temp" id="headerTitle" style="font-size: 32px;">Dagens lunch på ett ställe</h1>
             <a href="{{ url_for('suggest_restaurant') }}" class="header-add-link" id="suggestRestaurantLink">
                 <span id="suggestRestaurantText">Tipsa om en restaurang</span>
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -998,7 +1002,7 @@
 
     const I18N = {
         sv: {
-            headerTitle: "Lunchöversikt",
+            headerTitle: "Dagens lunch på ett ställe",
             suggestRestaurant: "Tipsa om en restaurang",
             emptyRestaurants: "Inga restauranger",
             refresh: "Uppdatera",
@@ -1027,7 +1031,7 @@
             weekdays: ['Måndag','Tisdag','Onsdag','Torsdag','Fredag','Lördag','Söndag']
         },
         en: {
-            headerTitle: "Lunch Overview",
+            headerTitle: "Today’s lunch in one place",
             suggestRestaurant: "Suggest a restaurant",
             emptyRestaurants: "No restaurants",
             refresh: "Refresh",
@@ -1234,6 +1238,7 @@
 
         const title = document.getElementById('headerTitle');
         if (title) title.textContent = t.headerTitle;
+        document.title = `${t.headerTitle} | Lunchdejt`;
 
         const suggestion = document.getElementById('suggestRestaurantLink');
         document.getElementById('suggestRestaurantText').textContent = t.suggestRestaurant;
