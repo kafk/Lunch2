@@ -73,7 +73,7 @@
     /* Two-column admin grid */
     .admin-grid {
         display: grid;
-        grid-template-columns: 1fr 360px;
+        grid-template-columns: minmax(0, 1fr);
         gap: 24px;
         align-items: start;
     }
@@ -565,51 +565,6 @@
         </div>
     </div>
 
-    <!-- Right column -->
-    <div>
-        <!-- Quick actions -->
-        <div class="acard">
-            <div class="acard-title">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                Snabbåtgärder
-            </div>
-            <div class="actions-list">
-                <div class="action-row">
-                    <div class="action-row-info">
-                        <div class="action-row-label">Tvinga uppdatering</div>
-                        <div class="action-row-desc">Skrapar om alla restauranger nu</div>
-                    </div>
-                    <button class="btn-green" id="btn-refresh" onclick="forceRefresh()">Kör</button>
-                </div>
-                <div class="action-row">
-                    <div class="action-row-info">
-                        <div class="action-row-label">Rensa cache</div>
-                        <div class="action-row-desc">Tar bort dagens cachade menyer</div>
-                    </div>
-                    <button class="btn-outline" onclick="clearCache()">Rensa</button>
-                </div>
-            </div>
-            <div id="action-msg"></div>
-        </div>
-
-        <!-- Danger zone -->
-        <div class="danger-zone">
-            <div class="acard-title" style="color:#dc2626;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                Riskzon
-            </div>
-            <div class="actions-list">
-                <div class="action-row">
-                    <div class="action-row-info">
-                        <div class="action-row-label">Ta bort dubbletter</div>
-                        <div class="action-row-desc">Rensar duplicerade Firebase-poster</div>
-                    </div>
-                    <button class="btn-red" onclick="cleanupDuplicates()">Städa</button>
-                </div>
-            </div>
-            <div id="danger-msg"></div>
-        </div>
-    </div>
 </div> <!-- /admin-grid -->
 
 <!-- ── Scrape Lab ──────────────────────────────────────────────────────── -->
@@ -627,6 +582,8 @@
             <button class="btn-outline" id="btn-publish-lab" onclick="labPublish()" style="display:none;">🚀 Publicera testresultat</button>
         </div>
     </div>
+
+    <div id="action-msg" role="status"></div>
 
     <!-- Add new restaurant (hidden) -->
     <div id="lab-add-form" style="display:none;background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:16px;">
@@ -964,44 +921,6 @@
             cacheEl.innerHTML = '<span class="chip chip-red">Fel</span>';
             el.innerHTML = '<div style="color:#ef4444;font-size:13px;">Kunde inte ladda status.</div>';
         }
-    }
-
-    // ── Quick actions ────────────────────────────────────────────────────────
-
-    async function forceRefresh() {
-        const btn = document.getElementById('btn-refresh');
-        btn.disabled = true;
-        btn.textContent = '⏳ Skrapar…';
-        try {
-            const r = await fetch('/api/menus?refresh=true');
-            await r.json();
-            showMsg('action-msg', '✓ Alla menyer uppdaterade!', true);
-            await loadTodayStatus();
-        } catch { showMsg('action-msg', 'Fel vid uppdatering.', false); }
-        btn.disabled = false;
-        btn.textContent = 'Kör';
-    }
-
-    async function clearCache() {
-        try {
-            const r = await fetch('/api/admin/clear-cache', { method: 'POST' });
-            const d = await r.json();
-            showMsg('action-msg', d.message || '✓ Cache rensad.', d.success !== false);
-            document.getElementById('sys-cache').innerHTML = '<span class="chip chip-yellow"><span class="chip-dot"></span>Rensad</span>';
-            document.getElementById('sys-cache-sub').textContent = '–';
-        } catch { showMsg('action-msg', 'Nätverksfel.', false); }
-    }
-
-    async function cleanupDuplicates() {
-        if (!confirm('Ta bort alla dubbletter i Firestore?')) return;
-        try {
-            const r = await fetch('/api/cleanup', { method: 'POST' });
-            const d = await r.json();
-            if (d.error) { showMsg('danger-msg', d.error, false); return; }
-            showMsg('danger-msg',
-                `✓ Klart! ${d.duplicates_removed} dubbletter borttagna, ${d.unique_urls} unika kvar.`, true);
-            await loadRestaurants();
-        } catch { showMsg('danger-msg', 'Nätverksfel.', false); }
     }
 
     // ── Enter key on add form ────────────────────────────────────────────────

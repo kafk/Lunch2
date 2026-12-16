@@ -55,8 +55,8 @@
             group.className = 'bar-group';
             group.innerHTML = `
                 <div class="bar-pair">
-                    <div class="bar bar-visits" style="height:${visitH}px"></div>
-                    <div class="bar bar-unique" style="height:${uniqueH}px"></div>
+                    <div class="bar bar-visits" style="height:${visitH}px"><span class="bar-value">${Number(d.visits)}</span></div>
+                    <div class="bar bar-unique" style="height:${uniqueH}px"><span class="bar-value">${Number(d.unique)}</span></div>
                 </div>
                 <div class="bar-label">${label}</div>
             `;
