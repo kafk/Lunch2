@@ -75,8 +75,9 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.87'
+VERSION = '3.88'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
+app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 with open(os.path.join(os.path.dirname(__file__), 'config', 'restaurant_profiles.json'), encoding='utf-8') as _profiles_file:

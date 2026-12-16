@@ -21,12 +21,16 @@ if (displayedBuild) {
             if (!target || target === displayedBuild || busy() || lastInput !== inputAtStart) return;
             const transition = `${displayedBuild}:${target}`;
             if (history.state?.lunchReload === transition) return;
-            history.replaceState({...history.state, lunchReload: transition, lunchMenuRestore: {
+            const state = {...history.state, lunchReload: transition};
+            {% if request.endpoint == 'display' %}
+            state.lunchMenuRestore = {
                 search: restaurantSearch.value,
                 selections: Object.fromEntries(Array.from(document.querySelectorAll('.view-bar-card select[id]'),
                     select => [select.id, select.value])),
                 favorites: onlyFavorites, view: displayView, y: window.scrollY
-            }}, '');
+            };
+            {% endif %}
+            history.replaceState(state, '');
             location.reload();
         } catch (error) {
             console.warn('Menu update check failed:', error);

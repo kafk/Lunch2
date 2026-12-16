@@ -1371,7 +1371,8 @@
     {% block styles %}{% endblock %}
 </head>
 <body>
-    <!-- Version Update Banner -->
+    {% set auto_update_page = request.endpoint in ('display', 'area_page', 'restaurant_page') %}
+    {% if not auto_update_page %}
     <div id="versionBanner" class="version-banner" style="display: none;">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="10"/>
@@ -1380,6 +1381,7 @@
         <span>En ny version finns tillgänglig! <a href="javascript:location.reload(true)">Ladda om</a> för att uppdatera.</span>
         <button onclick="dismissVersionBanner()" class="version-banner-close">&times;</button>
     </div>
+    {% endif %}
 
     <!-- Sidebar -->
     <nav class="sidebar">
@@ -1490,26 +1492,21 @@
 
         checkNewsBanner();
 
-        {% if request.endpoint != 'display' %}
+        {% if request.endpoint in ('area_page', 'restaurant_page') %}
+        {% include 'menu_auto_update.js' %}
+        {% elif not auto_update_page %}
         // Keep updates manual on pages with editable forms.
-        const currentVersion = '{{ version }}';
+        const currentBuild = {{ build_id|default(version|default(''))|tojson }};
 
         async function checkVersion() {
             try {
-                const response = await fetch('/api/version');
+                const response = await fetch('/api/version', {cache: 'no-store'});
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
-                const serverVersion = data.version;
-
-                // Get stored version from localStorage
-                const storedVersion = localStorage.getItem('appVersion');
-
-                // If we have a stored version and it's different from server, show banner
-                if (storedVersion && storedVersion !== serverVersion) {
+                const serverBuild = data.build || data.version;
+                if (currentBuild && serverBuild && currentBuild !== serverBuild) {
                     document.getElementById('versionBanner').style.display = 'flex';
                 }
-
-                // Update stored version to current page version
-                localStorage.setItem('appVersion', currentVersion);
             } catch (error) {
                 console.log('Version check failed:', error);
             }
@@ -1517,8 +1514,6 @@
 
         function dismissVersionBanner() {
             document.getElementById('versionBanner').style.display = 'none';
-            // Update stored version to server version
-            localStorage.setItem('appVersion', currentVersion);
         }
 
         // Check version on page load
