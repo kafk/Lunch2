@@ -266,6 +266,25 @@ class NavigationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 401)
 
+    def test_directory_and_scrape_lab_are_separate_admin_workspaces(self):
+        paths = ('/admin/restauranger', '/admin/scrape-lab')
+        for path in paths:
+            self.assertEqual(self.client.get(path).location, '/admin/login')
+        with self.client.session_transaction() as session:
+            session['admin'] = True
+        dashboard = self.client.get('/admin').get_data(as_text=True)
+        for path in paths:
+            self.assertIn(f'href="{path}"', dashboard)
+        directory, lab = [self.client.get(path).get_data(as_text=True) for path in paths]
+        for marker in ('id="rest-list"', 'id="rest-search"', 'id="rest-filter"'):
+            self.assertIn(marker, directory)
+            self.assertNotIn(marker, dashboard)
+            self.assertNotIn(marker, lab)
+        for marker in ('id="lab-cards"', 'id="btn-publish-lab"'):
+            self.assertIn(marker, lab)
+            self.assertNotIn(marker, dashboard)
+            self.assertNotIn(marker, directory)
+
     def test_admin_can_open_analytics_and_read_stats(self):
         with self.client.session_transaction() as session:
             session['admin'] = True

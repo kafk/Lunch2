@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Admin – Lunch Monitor{% endblock %}
+{% set page_title = {'overview': 'Admin', 'restauranger': 'Restauranger', 'scrape-lab': 'Scrape Lab'}[section] %}
+{% block title %}{{ page_title }} – Lunchdejt{% endblock %}
 
 {% block content %}
 <style>
@@ -444,8 +445,9 @@
 
 <div class="admin-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
     <div>
-        <h1>⚙️ Admin Panel</h1>
-        <p>System overview, restaurant management, scrape testing och cache control.</p>
+        {% if section != 'overview' %}<a href="{{ url_for('admin') }}">← Till adminöversikten</a>{% endif %}
+        <h1>{{ page_title }}</h1>
+        {% if section == 'overview' %}<p>Besöksstatistik, restauranger och menyhämtning.</p>{% endif %}
     </div>
     <form method="POST" action="/admin/logout" style="flex-shrink:0;margin-top:4px;">
         <button type="submit" style="padding:8px 16px;background:white;color:#6b7280;border:1px solid #d1d5db;border-radius:8px;font-size:13px;font-family:inherit;cursor:pointer;transition:all .15s;"
@@ -456,6 +458,7 @@
     </form>
 </div>
 
+{% if section == 'overview' %}
 <section class="acard" aria-labelledby="restaurantTipsTitle">
     <h2 class="acard-title" id="restaurantTipsTitle">Nya restaurangtips</h2>
     <div id="restaurantTipsSummary" aria-live="polite">
@@ -490,6 +493,7 @@
         <div class="sys-card-label">Restauranger</div>
         <div class="sys-card-value" id="sys-rest-count">–</div>
         <div class="sys-card-sub" id="sys-rest-enabled">Laddar...</div>
+        <a href="{{ url_for('admin_workspace', section='restauranger') }}">Hantera restauranger →</a>
     </div>
     <div class="sys-card">
         <div class="sys-card-label">Cache</div>
@@ -517,6 +521,13 @@
     </div>
 </div>
 
+<section class="acard analytics-card-header">
+    <h2 class="acard-title">Scrape Lab</h2>
+    <a class="btn-outline" href="{{ url_for('admin_workspace', section='scrape-lab') }}">Öppna Scrape Lab →</a>
+</section>
+{% endif %}
+
+{% if section == 'restauranger' %}
 <div class="admin-grid">
     <!-- Left column -->
     <div>
@@ -541,9 +552,20 @@
                 Restauranger
                 <span class="badge" id="rest-count-badge">0</span>
             </div>
+            <div class="aform">
+                <input type="search" id="rest-search" aria-label="Sök på namn eller webbadress" placeholder="Sök på namn eller webbadress" oninput="resetDirectory()">
+                <select id="rest-filter" aria-label="Restaurangstatus" onchange="resetDirectory()">
+                    <option value="all">Alla</option><option value="active">Aktiva</option><option value="inactive">Inaktiva</option>
+                </select>
+            </div>
             <div id="rest-list">
                 <div style="text-align:center;padding:24px;color:#9ca3af;"><span class="spin"></span></div>
             </div>
+            <nav aria-label="Bläddra bland restauranger" class="analytics-card-header">
+                <button class="btn-outline" id="rest-prev" disabled onclick="changePage(-1)">Föregående</button>
+                <span id="rest-range" role="status"></span>
+                <button class="btn-outline" id="rest-next" disabled onclick="changePage(1)">Nästa</button>
+            </nav>
         </div>
 
         <!-- Scrape Tester -->
@@ -566,14 +588,15 @@
     </div>
 
 </div> <!-- /admin-grid -->
+{% endif %}
 
+{% if section == 'scrape-lab' %}
 <!-- ── Scrape Lab ──────────────────────────────────────────────────────── -->
 <div style="margin-top:28px;">
     <!-- Top bar -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
         <div>
-            <h2 style="font-size:18px;font-weight:700;color:#111827;">🔬 Scrape Lab</h2>
-            <p style="font-size:13px;color:#6b7280;margin-top:2px;">Testa scraping privat — <strong>inget påverkar användarna</strong> förrän du klickar "Publicera testresultat".</p>
+            <p>Testa hur menyerna hämtas och granska resultatet. Besökarna ser de testade menyerna först när du väljer <strong>Publicera testresultat</strong>.</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <span id="lab-summary"></span>
@@ -605,6 +628,8 @@
     </div>
 </div>
 
+{% endif %}
+{% if section == 'overview' %}
 <!-- ── Versionshistorik ────────────────────────────────────────────────── -->
 <div style="margin-top:24px;">
     <div class="acard">
@@ -619,7 +644,9 @@
     </div>
 </div>
 
+{% endif %}
 <script>
+    const section = {{ section | tojson }};
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     function showMsg(id, text, ok) {
@@ -741,27 +768,41 @@
     async function loadRestaurants() {
         try {
             const r = await fetch('/api/urls');
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
             allUrls = await r.json();
-            renderRestaurants();
-            renderSystemRestCount();
+            if (section === 'restauranger') renderRestaurants();
+            if (section === 'scrape-lab') renderLabCards();
+            if (section === 'overview') renderSystemRestCount();
             if (cachedStatusMenus && cachedStatusMenus.length) {
                 updateAdminStats(cachedStatusMenus);
             }
         } catch {
-            document.getElementById('rest-list').innerHTML = '<div style="color:#ef4444;font-size:13px;">Kunde inte ladda restauranger.</div>';
+            const target = {overview:'sys-rest-enabled', restauranger:'rest-list', 'scrape-lab':'lab-cards'}[section];
+            document.getElementById(target).textContent = 'Kunde inte ladda restauranger.';
         }
     }
 
+    let directoryPage = 0;
+    function changePage(delta) { directoryPage += delta; renderRestaurants(); }
+    function resetDirectory() { directoryPage = 0; renderRestaurants(); }
     function renderRestaurants() {
         const el = document.getElementById('rest-list');
         document.getElementById('rest-count-badge').textContent = allUrls.length;
 
-        if (!allUrls.length) {
-            el.innerHTML = '<div style="text-align:center;padding:24px;color:#9ca3af;font-size:14px;">Inga restauranger ännu.</div>';
-            return;
-        }
-
-        el.innerHTML = allUrls.map((u, i) => `
+        const query = document.getElementById('rest-search').value.trim().toLocaleLowerCase('sv');
+        const status = document.getElementById('rest-filter').value;
+        const matches = allUrls.map((u, i) => ({u, i})).filter(({u}) =>
+            (status === 'all' || (status === 'active') === (u.enabled !== false)) &&
+            `${u.name || ''} ${u.url}`.toLocaleLowerCase('sv').includes(query)
+        ).sort((a, b) => (a.u.name || a.u.url).localeCompare(b.u.name || b.u.url, 'sv'));
+        const size = 25;
+        directoryPage = Math.max(0, Math.min(directoryPage, Math.ceil(matches.length / size) - 1));
+        const start = directoryPage * size;
+        document.getElementById('rest-prev').disabled = start === 0;
+        document.getElementById('rest-next').disabled = start + size >= matches.length;
+        document.getElementById('rest-range').textContent = matches.length
+            ? `${start + 1}–${Math.min(start + size, matches.length)} av ${matches.length}` : '0 träffar';
+        el.innerHTML = matches.slice(start, start + size).map(({u, i}) => `
             <div class="rest-row" id="rest-row-${i}">
                 <div class="rest-icon">🍴</div>
                 <div class="rest-info">
@@ -774,7 +815,7 @@
                     <span class="toggle-sl"></span>
                 </label>
                 <div class="rest-actions">
-                    <button class="icon-btn" title="Testa scrape" onclick="quickTest('${escHtml(u.url)}')">
+                    <button class="icon-btn" title="Testa scrape" onclick="quickTest(allUrls[${i}].url)">
                         <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                     </button>
                     <a href="${escHtml(u.url)}" target="_blank" class="icon-btn" title="Öppna länk">
@@ -785,8 +826,7 @@
                     </button>
                 </div>
             </div>
-        `).join('');
-        renderLabCards();
+        `).join('') || '<p>Inga restauranger att visa.</p>';
     }
 
     function renderSystemRestCount() {
@@ -818,10 +858,11 @@
 
     async function toggleRest(index, enabled) {
         try {
-            await fetch(`/api/urls/${index}/toggle`, { method: 'POST' });
+            const response = await fetch(`/api/urls/${index}/toggle`, { method: 'POST' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             allUrls[index].enabled = enabled;
-            renderSystemRestCount();
-        } catch { /* silent */ }
+            renderRestaurants();
+        } catch { renderRestaurants(); alert('Kunde inte ändra restaurangens status.'); }
     }
 
     async function deleteRest(index) {
@@ -887,6 +928,7 @@
     }
 
     async function loadTodayStatus() {
+        if (section !== 'overview') return;
         const el = document.getElementById('today-status');
         const cacheEl  = document.getElementById('sys-cache');
         const cacheSub = document.getElementById('sys-cache-sub');
@@ -906,29 +948,27 @@
             }
 
             if (!menus.length) {
-                el.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:8px 0;">Inga menyer i cache.</div>';
-                return;
+                if (el) el.textContent = 'Inga menyer i cache.';
             }
 
             cachedStatusMenus = menus;
-            renderStatusRows(menus);
             if (allUrls && allUrls.length) {
                 updateAdminStats(menus);
             }
             // Apply correct button styles on load
-            setStatusView(statusView);
+            if (el) setStatusView(statusView);
         } catch {
             cacheEl.innerHTML = '<span class="chip chip-red">Fel</span>';
-            el.innerHTML = '<div style="color:#ef4444;font-size:13px;">Kunde inte ladda status.</div>';
+            if (el) el.textContent = 'Kunde inte ladda status.';
         }
     }
 
     // ── Enter key on add form ────────────────────────────────────────────────
 
-    document.getElementById('add-url').addEventListener('keydown', e => {
+    document.getElementById('add-url')?.addEventListener('keydown', e => {
         if (e.key === 'Enter') addRestaurant();
     });
-    document.getElementById('test-url').addEventListener('keydown', e => {
+    document.getElementById('test-url')?.addEventListener('keydown', e => {
         if (e.key === 'Enter') testScrape();
     });
 
@@ -1427,6 +1467,7 @@
             tipsRefreshRunning = false;
         }
     }
+    {% if section == 'overview' %}
     document.addEventListener('visibilitychange', refreshRestaurantTips);
     window.addEventListener('pageshow', event => {
         if (event.persisted) refreshRestaurantTips();
@@ -1443,9 +1484,9 @@
 
     loadAdminVisitsChart();
     loadSystemInfo();
-    loadRestaurants();
     loadTodayStatus();
     loadVersions();
-    setLabView(labView);
+    {% endif %}
+    loadRestaurants();
 </script>
 {% endblock %}

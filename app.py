@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.92'
+VERSION = '3.93'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -4059,7 +4059,16 @@ def admin():
     if not session.get('admin'):
         return redirect(url_for('admin_login'))
     track_visit('/admin')
-    return render_template('admin.html', version=VERSION, **restaurant_tips_context()), 200, {
+    return render_template('admin.html', version=VERSION, section='overview', **restaurant_tips_context()), 200, {
+        'Cache-Control': 'private, no-store',
+    }
+
+
+@app.route('/admin/<any(restauranger,"scrape-lab"):section>')
+def admin_workspace(section):
+    if not session.get('admin'):
+        return redirect(url_for('admin_login'))
+    return render_template('admin.html', version=VERSION, section=section), 200, {
         'Cache-Control': 'private, no-store',
     }
 
