@@ -505,19 +505,21 @@
 <!-- Scraping statistics -->
 <div class="stats-grid">
     <div class="sys-card" style="border-left: 4px solid #22c55e;">
-        <div class="sys-card-label" style="display: flex; align-items: center; gap: 6px;">📊 Lyckade</div>
+        <div class="sys-card-label">Tillgängliga menyer</div>
         <div class="sys-card-value" id="adminSuccessCount">-</div>
         <div class="sys-card-sub" id="adminSuccessRate">Hämtar data...</div>
     </div>
     <div class="sys-card" style="border-left: 4px solid #3b82f6;">
-        <div class="sys-card-label" style="display: flex; align-items: center; gap: 6px;">📄 PDF-menyer</div>
-        <div class="sys-card-value" id="adminPdfCount">-</div>
-        <div class="sys-card-sub">Automatiskt extraherade</div>
+        <div class="sys-card-label">Via Apify</div>
+        <div class="sys-card-value" id="adminApifyCount">–</div>
+        <div class="sys-card-sub" id="adminApifySources"></div>
+        <small>Visar källan till menyn, inte när hämtningen kördes.</small>
+        <details><summary>Visa restauranger</summary><ul id="adminApifyNames"></ul></details>
     </div>
     <div class="sys-card" style="border-left: 4px solid #8b5cf6;">
-        <div class="sys-card-label" style="display: flex; align-items: center; gap: 6px;">🌐 HTML-menyer</div>
-        <div class="sys-card-value" id="adminHtmlCount">-</div>
-        <div class="sys-card-sub">Scrapade från webb</div>
+        <div class="sys-card-label">Övriga menykällor</div>
+        <div id="adminOtherSources"></div>
+        <details><summary>Visa restauranger</summary><ul id="adminOtherNames"></ul></details>
     </div>
 </div>
 
@@ -917,14 +919,34 @@
 
     function updateAdminStats(menus) {
         const total = allUrls.filter(u => u.enabled !== false).length;
-        const successful = menus.filter(m => m.success).length;
-        const pdfs = menus.filter(m => m.source && m.source.toLowerCase().includes('pdf')).length;
-        const htmls = successful - pdfs;
-
-        document.getElementById('adminSuccessCount').textContent = successful;
-        document.getElementById('adminSuccessRate').textContent = total > 0 ? `${Math.round(successful/total*100)}% framgång` : 'Inga data';
-        document.getElementById('adminPdfCount').textContent = pdfs;
-        document.getElementById('adminHtmlCount').textContent = htmls;
+        const available = menus.filter(m => m.success && m.menu?.trim());
+        const apify = {Facebook: 0, Instagram: 0, Webb: 0, Övrigt: 0};
+        const other = {};
+        const names = {apify: [], other: []};
+        for (const m of available) {
+            const source = m.source || '';
+            const viaApify = /^Apify\b/i.test(source);
+            const group = viaApify ? apify : other;
+            const kind = viaApify
+                ? (/facebook/i.test(source) ? 'Facebook' : /instagram/i.test(source) ? 'Instagram' : /html|webb?/i.test(source) ? 'Webb' : 'Övrigt')
+                : (/fallback|saved menu/i.test(source) ? 'Sparad reservmeny' : /^pdf\b/i.test(source) ? 'PDF' : /ocr|bild/i.test(source) ? 'Bild/OCR' : /\bhtml\b|^lunch-sida:/i.test(source) ? 'Webbsida' : 'Annan källa');
+            group[kind] = (group[kind] || 0) + 1;
+            const li = document.createElement('li');
+            const social = /^https?:\/\/(?:www\.)?(facebook|instagram)\.com\//i.exec(m.url || '');
+            const detail = kind === 'Sparad reservmeny' && social ? `registrerad källa: ${social[1]}` :
+                kind === 'Annan källa' ? source : '';
+            li.textContent = `${m.name} – ${kind}${detail ? ` (${detail})` : ''}`;
+            names[viaApify ? 'apify' : 'other'].push(li);
+        }
+        const format = groups => Object.entries(groups).map(([label, count]) => `${label}: ${count}`).join(' · ');
+        document.getElementById('adminSuccessCount').textContent = available.length;
+        document.getElementById('adminSuccessRate').textContent = `${total} aktiva restauranger · inklusive eventuella reservmenyer`;
+        document.getElementById('adminApifyCount').textContent = names.apify.length;
+        if (!apify.Övrigt) delete apify.Övrigt;
+        document.getElementById('adminApifySources').textContent = format(apify);
+        document.getElementById('adminOtherSources').textContent = format(other) || 'Inga menyer';
+        document.getElementById('adminApifyNames').replaceChildren(...names.apify);
+        document.getElementById('adminOtherNames').replaceChildren(...names.other);
     }
 
     async function loadTodayStatus() {
