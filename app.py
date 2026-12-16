@@ -3333,7 +3333,8 @@ def display():
     """Huvudsida - visa lunchmenyer."""
     track_visit(request.path)
     links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in public_restaurants().items()}
-    return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links), 200, {'Cache-Control': 'no-cache'}
+    return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links,
+                           lunch_areas=LUNCH_AREAS), 200, {'Cache-Control': 'no-cache'}
 
 
 def public_restaurants():
@@ -3357,6 +3358,13 @@ def restaurant_page(slug):
         abort(404)
     now = swedish_now()
     menus = (get_cached_menus() or {}).get('menus', [])
+    day, week = public_menu_sections(restaurant, menus, now)
+    return render_template('restaurant_page.html', version=VERSION, restaurant=restaurant,
+                           slug=slug, date=now.date().isoformat(), week=now.isocalendar()[1],
+                           today_menu=day, week_menu=week, area_slug=public_area_slug(restaurant))
+
+
+def public_menu_sections(restaurant, menus, now):
     menu = next((m for m in menus if m.get('success') and
                  (m.get('name') == restaurant['name'] or m.get('url') == restaurant['url']) and _menu_cache_usable(m)), {})
     text = (menu.get('menu_sv') or menu.get('menu') or '').strip()
@@ -3366,9 +3374,30 @@ def restaurant_page(slug):
         section = extract_today_section(text)
         if dated_today or section.strip() != text:
             day = section
-    return render_template('restaurant_page.html', version=VERSION, restaurant=restaurant,
-                           slug=slug, date=now.date().isoformat(), week=now.isocalendar()[1],
-                           today_menu=day, week_menu='' if dated_today else text)
+    return day, '' if dated_today else text
+
+
+LUNCH_AREAS = {'kvillebacken': 'Kvillebäcken', 'lindholmen': 'Lindholmen', 'molndal': 'Mölndal'}
+
+
+def public_area_slug(restaurant):
+    parts = {p.strip() for p in restaurant.get('area', '').split(',')}
+    return next((slug for slug, name in LUNCH_AREAS.items() if name in parts), None)
+
+
+@app.get('/lunch/<slug>')
+def area_page(slug):
+    if slug not in LUNCH_AREAS:
+        abort(404)
+    now = swedish_now()
+    menus = (get_cached_menus() or {}).get('menus', [])
+    entries = []
+    for profile_slug, r in public_restaurants().items():
+        if public_area_slug(r) == slug:
+            day, week = public_menu_sections(r, menus, now)
+            entries.append(dict(restaurant=r, slug=profile_slug, day=day, week=week))
+    return render_template('area_page.html', version=VERSION, slug=slug, area=LUNCH_AREAS[slug],
+                           date=now.date().isoformat(), entries=entries)
 
 @app.route('/demo')
 def demo():

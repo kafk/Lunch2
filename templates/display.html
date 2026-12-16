@@ -108,6 +108,12 @@
 
 <!-- Menu Modal -->
 {% if profile_links %}
+{% if lunch_areas %}
+<nav aria-label="Lunch efter område">
+    <strong>Lunch efter område:</strong>
+    {% for slug, name in lunch_areas.items() %}<a href="{{ url_for('area_page', slug=slug) }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+</nav>
+{% endif %}
 <details class="restaurant-directory">
     <summary>Alla restaurangers lunchmenyer</summary>
     <ul>{% for name, path in profile_links|dictsort %}<li><a href="{{ path }}">{{ name }}</a></li>{% endfor %}</ul>

@@ -14,7 +14,7 @@
 <article class="restaurant-profile">
     <a href="{{ url_for('display') }}">← Alla lunchrestauranger</a>
     <h1>{{ restaurant.name }} – lunchmeny</h1>
-    {% if restaurant.area %}<p><strong>Område:</strong> {{ restaurant.area }}</p>{% endif %}
+    {% if restaurant.area %}<p><strong>Område:</strong> {% if area_slug %}<a href="{{ url_for('area_page', slug=area_slug) }}">{{ restaurant.area }}</a>{% else %}{{ restaurant.area }}{% endif %}</p>{% endif %}
     {% if restaurant.address %}<p><strong>Adress:</strong> {{ restaurant.address }}</p>{% endif %}
     {% if restaurant.lunch_hours %}<p><strong>Lunchtid:</strong> {{ restaurant.lunch_hours }}</p>{% endif %}
     <p><a href="{{ restaurant.url }}">Restaurangens egen menykälla</a></p>

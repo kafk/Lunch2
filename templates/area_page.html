@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Dagens lunch i {{ area }} | Lunchdejt{% endblock %}
+{% block styles %}
+<link rel="canonical" href="https://www.lunchdejt.se{{ url_for('area_page', slug=slug) }}">
+<meta name="description" content="Vad serveras till lunch i {{ area }}? Se dagens rätter, publicerade priser och restaurangernas veckomenyer på Lunchdejt.">
+<style>
+    .area-page { max-width: 760px; margin: auto; padding: 1.25rem }
+    .area-page h1, .area-page h2 { margin: 1em 0 .4em }
+    .area-page article { padding: .5em 0 1.25em; border-bottom: 1px solid var(--paper-border) }
+    .area-page p, .area-page details { margin: .5em 0 }
+    .area-page .menu-text { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6 }
+</style>
+{% endblock %}
+{% block content %}
+<section class="area-page">
+    <a href="{{ url_for('display') }}">← Alla lunchrestauranger</a>
+    <h1>Dagens lunch i {{ area }}</h1>
+    <p><time datetime="{{ date }}">{{ date }}</time> · {{ entries|length }} {{ 'restaurang' if entries|length == 1 else 'restauranger' }}</p>
+    {% for entry in entries %}
+    <article>
+        <h2><a href="{{ url_for('restaurant_page', slug=entry.slug) }}">{{ entry.restaurant.name }}</a></h2>
+        {% if entry.restaurant.address %}<p>{{ entry.restaurant.address }}</p>{% endif %}
+        {% if entry.restaurant.lunch_hours %}<p>Lunchtid: {{ entry.restaurant.lunch_hours }}</p>{% endif %}
+        {% if entry.day %}<div class="menu-text">{{ entry.day }}</div>
+        {% elif entry.week %}<p>Ingen separat dagsmeny bekräftad.</p>
+        <details><summary>Visa veckomenyn</summary><div class="menu-text">{{ entry.week }}</div></details>
+        {% else %}<p>Ingen aktuell lunchmeny bekräftad.</p>{% endif %}
+    </article>
+    {% else %}<p>Inga aktiva lunchrestauranger listas här just nu.</p>{% endfor %}
+</section>
+{% endblock %}
