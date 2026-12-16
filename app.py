@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort, Response
+from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 import json
@@ -3378,6 +3379,31 @@ def public_menu_sections(restaurant, menus, now):
 
 
 LUNCH_AREAS = {'kvillebacken': 'Kvillebäcken', 'lindholmen': 'Lindholmen', 'molndal': 'Mölndal'}
+PUBLIC_ORIGIN = 'https://www.lunchdejt.se'
+
+
+@app.get('/robots.txt')
+def robots_txt():
+    return Response(f'User-agent: *\nAllow: /\n\nSitemap: {PUBLIC_ORIGIN}/sitemap.xml\n',
+                    mimetype='text/plain')
+
+
+@app.get('/sitemap.xml')
+def sitemap_xml():
+    paths = [url_for('display')]
+    paths.extend(url_for('area_page', slug=s) for s in sorted(LUNCH_AREAS))
+    paths.extend(url_for('restaurant_page', slug=s) for s in sorted(public_restaurants()))
+    root = ET.Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
+    for path in paths:
+        ET.SubElement(ET.SubElement(root, 'url'), 'loc').text = PUBLIC_ORIGIN + path
+    return Response(ET.tostring(root, encoding='utf-8', xml_declaration=True), mimetype='application/xml')
+
+
+@app.after_request
+def exclude_internal_pages_from_search(response):
+    if request.endpoint == 'demo' or request.path == '/admin' or request.path.startswith('/admin/'):
+        response.headers['X-Robots-Tag'] = 'noindex'
+    return response
 
 
 def public_area_slug(restaurant):
