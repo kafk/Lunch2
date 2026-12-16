@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.94'
+VERSION = '3.95'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3339,12 +3339,28 @@ def display():
     now = swedish_now()
     cached = (get_cached_menus() or {}).get('menus', [])
     initial_cards = []
+    render_entries = []
     for slug, restaurant in restaurants.items():
-        day, week = public_menu_sections(restaurant, cached, now)
+        menu = public_cached_menu(restaurant, cached, now)
+        day, week = menu_sections_for_date(menu, now)
         show_week = bool(week and (now.weekday() >= 5 or not day))
         initial_cards.append(dict(restaurant=restaurant, slug=slug, weekly=show_week,
                                   text=week if show_week else day))
+        render_entries.append(dict(
+            menu=dict(name=restaurant['name'], url=restaurant['url'], success=bool(day or week),
+                      menu=strip_menu_footers(menu.get('menu_sv') or menu.get('menu', '')), lunch_dishes=menu.get('lunch_dishes')),
+            path=links[restaurant['name']], area=restaurant.get('area'),
+            initial=dict(domain=(urlsplit(restaurant['url']).hostname or '').removeprefix('www.'),
+                         date=now.date().isoformat(), weekly=show_week)))
+    from engine.homepage_cards import render_cards
+    import quickjs
+    try:
+        card_html = render_cards(json.dumps(render_entries, ensure_ascii=False), now.isoweekday() % 7)
+    except quickjs.JSException:
+        app.logger.exception('Homepage card formatting failed; serving readable menu text')
+        card_html = ''
     return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links,
+                           initial_card_html=card_html,
                            initial_cards=initial_cards, menu_date=now.date().isoformat(),
                            municipalities=area_directory(restaurants)[0]), 200, {'Cache-Control': 'no-cache'}
 
@@ -3377,10 +3393,18 @@ def restaurant_page(slug):
 
 
 def public_menu_sections(restaurant, menus, now):
+    return menu_sections_for_date(public_cached_menu(restaurant, menus, now), now)
+
+
+def public_cached_menu(restaurant, menus, now):
     menu = next((m for m in menus if m.get('success') and
                  (m.get('name') == restaurant['name'] or m.get('url') == restaurant['url']) and _menu_cache_usable(m)), {})
     if menu.get('menu_date') and menu['menu_date'] != now.date().isoformat():
-        return '', ''
+        return {}
+    return menu
+
+
+def menu_sections_for_date(menu, now):
     text = (menu.get('menu_sv') or menu.get('menu') or '').strip()
     day = ''
     dated_today = menu.get('menu_date') == now.date().isoformat()

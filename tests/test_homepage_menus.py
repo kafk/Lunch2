@@ -27,12 +27,16 @@ class FirstResponseTests(unittest.TestCase):
             grid = BeautifulSoup(response.data, 'html.parser').select_one('#menuGrid')
             cards = grid.select('article')
             self.assertEqual(len(cards), 4)
-            self.assertIn('Lax 135 kr', cards[0].text)
+            self.assertEqual(cards[0].select_one('.lunch-dish h3').text, 'Lax')
+            self.assertIn('Fisk', cards[0].select_one('.lunch-tags').text)
+            self.assertIn('135 kr', cards[0].text)
             self.assertNotIn('Ärtsoppa', grid.text)
             self.assertEqual(cards[0].time['datetime'], '2026-12-16')
             self.assertEqual(cards[0].a['href'], '/restaurang/divan')
             self.assertIn('Veckomeny', cards[1].text)
-            self.assertIn('Risotto med svamp 125 kr', cards[1].text)
+            self.assertIn('Risotto', cards[1].select_one('.lunch-dish h3').text)
+            self.assertIn('Svamp', cards[1].select_one('.lunch-dish p').text)
+            self.assertIn('125 kr', cards[1].text)
             for c in cards[2:]:
                 self.assertIn('Ingen aktuell lunchmeny bekräftad.', c.text)
             for stale in texts[2:]:
