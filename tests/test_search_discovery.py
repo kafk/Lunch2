@@ -18,7 +18,7 @@ class SearchDiscoveryTest(unittest.TestCase):
             self.assertEqual(response.mimetype, 'application/xml')
             ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
             locations = [el.text for el in ET.fromstring(response.data).findall(f'{ns}url/{ns}loc')]
-            expected = ['/', '/restaurang/tildas-restaurang', '/lunch/kvillebacken', '/lunch/lindholmen', '/lunch/molndal']
+            expected = ['/', '/restaurang/tildas-restaurang', '/lunch/rambergsstaden', '/lunch/goteborg']
             self.assertCountEqual(locations, ['https://www.lunchdejt.se' + path for path in expected])
             robots = client.get('/robots.txt')
             self.assertEqual(robots.mimetype, 'text/plain')

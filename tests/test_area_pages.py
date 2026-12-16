@@ -22,7 +22,12 @@ class AreaPagesTest(unittest.TestCase):
                 patch.object(site, 'track_visit'):
             client = site.app.test_client()
             home = BeautifulSoup(client.get('/').data, 'html.parser')
-            for slug, name in site.LUNCH_AREAS.items():
+            groups, guides = site.area_directory(site.public_restaurants())
+            self.assertEqual(groups['Göteborg']['count'], 27)
+            self.assertEqual(len(groups['Göteborg']['areas']), 21)
+            self.assertEqual(groups['Mölndal']['count'], 4)  # Conqrete disabled
+            for slug, guide in guides.items():
+                name = guide['name']
                 path = '/lunch/' + slug
                 self.assertIsNotNone(home.find('a', href=path))
                 page = BeautifulSoup(client.get(path).data, 'html.parser')

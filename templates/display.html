@@ -129,10 +129,21 @@
 </div>
 {% if profile_links %}
 <footer class="lunch-footer" id="lunch-footer">
-    {% if lunch_areas %}
+    {% if municipalities %}
     <nav aria-labelledby="footerAreas">
         <h2 id="footerAreas">Lunch efter område</h2>
-        <ul class="footer-areas">{% for slug, name in lunch_areas.items() %}<li><a href="{{ url_for('area_page', slug=slug) }}">{{ name }}</a></li>{% endfor %}</ul>
+        {% for city, group in municipalities|dictsort %}
+        <div class="footer-municipality">
+            <a href="{{ url_for('area_page', slug=group.slug) }}">{{ city }}</a> · {{ group.count }}
+            <span data-city-count="{{ group.count }}">{{ 'restaurang' if group.count == 1 else 'restauranger' }}</span>
+            {% if group.areas %}
+            <details>
+                <summary><span data-area-label>Områden</span> ({{ group.areas|length }})</summary>
+                <ul class="footer-areas">{% for name, slug in group.areas|dictsort %}<li><a href="{{ url_for('area_page', slug=slug) }}">{{ name }}</a></li>{% endfor %}</ul>
+            </details>
+            {% endif %}
+        </div>
+        {% endfor %}
     </nav>
     {% endif %}
     <details class="restaurant-directory">
@@ -607,6 +618,8 @@
     .lunch-footer :is(a, summary):focus-visible {outline: 2px solid var(--bistro-green); outline-offset: 3px}
     .lunch-footer ul {list-style: none; padding: 0; margin: .65rem 0 0}
     .footer-areas {display: flex; flex-wrap: wrap; gap: .5rem 1.25rem}
+    .footer-municipality {margin-top: .8rem}
+    .footer-municipality summary {font: inherit; margin-top: .25rem}
     .lunch-footer nav + details {border-top: 1px solid var(--paper-border); margin-top: 1rem; padding-top: 1rem}
     .restaurant-directory ul {columns: 12rem; column-gap: 2rem}
     .restaurant-directory li {break-inside: avoid; padding-block: .2rem}
@@ -1270,6 +1283,10 @@
             const label = document.getElementById(id);
             if (label) label.textContent = t[id];
         }
+        document.querySelectorAll('[data-area-label]').forEach(el => {el.textContent = currentLang === 'en' ? 'Areas' : 'Områden'});
+        document.querySelectorAll('[data-city-count]').forEach(el => {
+            el.textContent = el.dataset.cityCount === '1' ? (currentLang === 'en' ? 'restaurant' : 'restaurang') : (currentLang === 'en' ? 'restaurants' : 'restauranger');
+        });
 
         const suggestion = document.getElementById('suggestRestaurantLink');
         document.getElementById('suggestRestaurantText').textContent = t.suggestRestaurant;

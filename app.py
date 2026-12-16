@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.89'
+VERSION = '3.90'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3334,9 +3334,10 @@ def display_bookmark():
 def display():
     """Huvudsida - visa lunchmenyer."""
     track_visit(request.path)
-    links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in public_restaurants().items()}
+    restaurants = public_restaurants()
+    links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in restaurants.items()}
     return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links,
-                           lunch_areas=LUNCH_AREAS), 200, {'Cache-Control': 'no-cache'}
+                           municipalities=area_directory(restaurants)[0]), 200, {'Cache-Control': 'no-cache'}
 
 
 def public_restaurants():
@@ -3379,7 +3380,6 @@ def public_menu_sections(restaurant, menus, now):
     return day, '' if dated_today else text
 
 
-LUNCH_AREAS = {'kvillebacken': 'Kvillebäcken', 'lindholmen': 'Lindholmen', 'molndal': 'Mölndal'}
 PUBLIC_ORIGIN = 'https://www.lunchdejt.se'
 
 
@@ -3392,8 +3392,9 @@ def robots_txt():
 @app.get('/sitemap.xml')
 def sitemap_xml():
     paths = [url_for('display')]
-    paths.extend(url_for('area_page', slug=s) for s in sorted(LUNCH_AREAS))
-    paths.extend(url_for('restaurant_page', slug=s) for s in sorted(public_restaurants()))
+    restaurants = public_restaurants()
+    paths.extend(url_for('area_page', slug=s) for s in sorted(area_directory(restaurants)[1]))
+    paths.extend(url_for('restaurant_page', slug=s) for s in sorted(restaurants))
     root = ET.Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
     for path in paths:
         ET.SubElement(ET.SubElement(root, 'url'), 'loc').text = PUBLIC_ORIGIN + path
@@ -3407,23 +3408,54 @@ def exclude_internal_pages_from_search(response):
     return response
 
 
+def guide_slug(label):
+    return slugify_name(label).replace('_', '-')
+
+
 def public_area_slug(restaurant):
-    parts = {p.strip() for p in restaurant.get('area', '').split(',')}
-    return next((slug for slug, name in LUNCH_AREAS.items() if name in parts), None)
+    city = restaurant.get('municipality')
+    if not city:
+        return None
+    area = restaurant.get('area', '').split(',')[0].strip()
+    if not area or area == city:
+        return guide_slug(city)
+    if city == 'Göteborg':
+        return guide_slug(area)  # Keep the published Göteborg neighbourhood URLs.
+    return guide_slug(city) + '-' + guide_slug(area)
+
+
+def area_directory(restaurants):
+    cities, guides = {}, {}
+    for profile_slug, r in restaurants.items():
+        city = r.get('municipality')
+        if not city:
+            continue
+        city_slug = guide_slug(city)
+        group = cities.setdefault(city, dict(slug=city_slug, areas={}))
+        guides.setdefault(city_slug, dict(name=city, members=[]))['members'].append(profile_slug)
+        area_slug = public_area_slug(r)
+        if area_slug != city_slug:
+            name = r['area'].split(',')[0].strip()
+            guides.setdefault(area_slug, dict(name=name, members=[]))['members'].append(profile_slug)
+            group['areas'][name] = area_slug
+        group['count'] = len(guides[city_slug]['members'])
+    return cities, guides
 
 
 @app.get('/lunch/<slug>')
 def area_page(slug):
-    if slug not in LUNCH_AREAS:
+    restaurants = public_restaurants()
+    guide = area_directory(restaurants)[1].get(slug)
+    if not guide:
         abort(404)
     now = swedish_now()
     menus = (get_cached_menus() or {}).get('menus', [])
     entries = []
-    for profile_slug, r in public_restaurants().items():
-        if public_area_slug(r) == slug:
-            day, week = public_menu_sections(r, menus, now)
-            entries.append(dict(restaurant=r, slug=profile_slug, day=day, week=week))
-    return render_template('area_page.html', version=VERSION, slug=slug, area=LUNCH_AREAS[slug],
+    for profile_slug in guide['members']:
+        r = restaurants[profile_slug]
+        day, week = public_menu_sections(r, menus, now)
+        entries.append(dict(restaurant=r, slug=profile_slug, day=day, week=week))
+    return render_template('area_page.html', version=VERSION, slug=slug, area=guide['name'],
                            date=now.date().isoformat(), entries=entries)
 
 @app.route('/demo')
