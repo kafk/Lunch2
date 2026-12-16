@@ -114,7 +114,7 @@ function lunchDishParts({parts, tags, windowLabel}, name, en) {
     if (price && parenthetical) {first=parenthetical[1]; tail=[parenthetical[2],tail].filter(Boolean).join(' ');}
     // Prefer a strong title delimiter to “med”: e.g. tortellini med spenat – basilikakräm.
     const split = /\s+[–|]\s+|\s*[|]\s*/.exec(first)
-        || /,\s+|\s+(?:som serveras med|serveras med|is served with|served with|med|with|toppad med|toppad|toppas med|[-])\s+|:\s+/i.exec(first);
+        || /,\s+|\s+(?:som serveras med|serveras? med|is served with|served with|med|with|toppad med|toppad|toppas med|[-])\s+|:\s+/i.exec(first);
     let title=split ? first.slice(0,split.index) : first;
     let desc=[split ? first.slice(split.index+split[0].length) : '',tail].filter(Boolean).join(' ').replace(/\s*\|\s*/g,', ');
     if (/^pasta$|spag[he]*tti$|^nudelwok$|^raggmunk(ar)?$|^bruna bönor$|^pasta pesto$|^quinoa(?:sallad| salad)$/i.test(title) && split && (/med|with/i.test(split[0]) || /^quinoa/i.test(title))) {
@@ -136,6 +136,7 @@ function lunchDishParts({parts, tags, windowLabel}, name, en) {
         return [make(en?'Pasta with tomato sauce':'Pasta med tomatsås',desc.replace(/pruscuttio/i,'prosciutto').replace(/mozarella/i,'mozzarella'),['Pasta','Kött'])];
     }
     if (/^sojafärslarb/i.test(title)) tags.push('Vegetarisk');
+    if (/^(kryddbakad|spiced) hall?oumi$/i.test(title) && /\btzatziki\b/i.test(desc)) tags.push('Vegetarisk');
     if (/gryta|curry|stew|butter (chicken|halloumi)|palak/i.test(title)) tags.push('Gryta');
     if (/risotto/i.test(title)) tags.push('Risotto');
     if (/bowl/i.test(title)) tags.push('Bowl');

@@ -2729,6 +2729,7 @@
                 ? show(name, ['Burgare','Vegetarisk']) : show(name, ['Burgare', ...(/bacon/i.test(name) ? ['Kött'] : [])])).join('');
         }
         const categories = tags.map(canonicalDishTag).filter(Boolean);
+        if (/^(?:svart (?:och|and) vitt|black and white)$/i.test(title)) categories.push('Kött');
         if (/räkor|räksallad|shrimps?|prawns?/i.test(title)) {
             return show(title, [...categories.filter(c => c !== 'Fisk'), 'Skaldjur']);
         }
