@@ -107,18 +107,6 @@
 </div>
 
 <!-- Menu Modal -->
-{% if profile_links %}
-{% if lunch_areas %}
-<nav aria-label="Lunch efter område">
-    <strong>Lunch efter område:</strong>
-    {% for slug, name in lunch_areas.items() %}<a href="{{ url_for('area_page', slug=slug) }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-</nav>
-{% endif %}
-<details class="restaurant-directory">
-    <summary>Alla restaurangers lunchmenyer</summary>
-    <ul>{% for name, path in profile_links|dictsort %}<li><a href="{{ path }}">{{ name }}</a></li>{% endfor %}</ul>
-</details>
-{% endif %}
 <div class="modal" id="menuModal">
     <div class="modal-content">
         <div class="modal-header">
@@ -139,6 +127,20 @@
         <h3 id="emptyRestaurantsText" style="color: #374151; margin-bottom: 8px;">Inga restauranger</h3>
     </div>
 </div>
+{% if profile_links %}
+<footer class="lunch-footer" id="lunch-footer">
+    {% if lunch_areas %}
+    <nav aria-labelledby="footerAreas">
+        <h2 id="footerAreas">Lunch efter område</h2>
+        <ul class="footer-areas">{% for slug, name in lunch_areas.items() %}<li><a href="{{ url_for('area_page', slug=slug) }}">{{ name }}</a></li>{% endfor %}</ul>
+    </nav>
+    {% endif %}
+    <details class="restaurant-directory">
+        <summary id="footerRestaurants">Alla restaurangers lunchmenyer</summary>
+        <ul>{% for name, path in profile_links|dictsort %}<li><a href="{{ path }}">{{ name }}</a></li>{% endfor %}</ul>
+    </details>
+</footer>
+{% endif %}
 </div>
 
 <style>
@@ -589,8 +591,25 @@
     }
     .lab-card-name a {color: inherit; text-decoration: none}
     .lab-card-name a:hover, .lab-card-name a:focus-visible {text-decoration: underline}
-    .restaurant-directory {margin: 1rem 0}
-    .restaurant-directory ul {padding: 1rem 1.5rem; columns: 12rem}
+    .lunch-footer {
+        margin-top: 2rem;
+        padding: 1.25rem clamp(1rem, 3vw, 2rem);
+        background: var(--bg-paper);
+        border-block: 2px solid var(--paper-border);
+        color: var(--ink-black);
+    }
+    .lunch-footer h2, .lunch-footer summary {
+        font: 700 1.1rem/1.35 'Fraunces', serif;
+        margin: 0;
+    }
+    .lunch-footer summary {cursor: pointer; color: var(--bistro-green)}
+    .lunch-footer a {color: var(--bistro-green); text-underline-offset: .2em}
+    .lunch-footer :is(a, summary):focus-visible {outline: 2px solid var(--bistro-green); outline-offset: 3px}
+    .lunch-footer ul {list-style: none; padding: 0; margin: .65rem 0 0}
+    .footer-areas {display: flex; flex-wrap: wrap; gap: .5rem 1.25rem}
+    .lunch-footer nav + details {border-top: 1px solid var(--paper-border); margin-top: 1rem; padding-top: 1rem}
+    .restaurant-directory ul {columns: 12rem; column-gap: 2rem}
+    .restaurant-directory li {break-inside: avoid; padding-block: .2rem}
     .lab-card-domain {
         font-size: 11px;
         color: var(--ink-muted);
@@ -1009,6 +1028,7 @@
     const I18N = {
         sv: {
             headerTitle: "Dagens lunch på ett ställe",
+            footerAreas: "Lunch efter område", footerRestaurants: "Alla restaurangers lunchmenyer",
             suggestRestaurant: "Tipsa om en restaurang",
             emptyRestaurants: "Inga restauranger",
             refresh: "Uppdatera",
@@ -1038,6 +1058,7 @@
         },
         en: {
             headerTitle: "Today’s lunch in one place",
+            footerAreas: "Lunch by area", footerRestaurants: "All restaurant lunch menus",
             suggestRestaurant: "Suggest a restaurant",
             emptyRestaurants: "No restaurants",
             refresh: "Refresh",
@@ -1245,6 +1266,10 @@
         const title = document.getElementById('headerTitle');
         if (title) title.textContent = t.headerTitle;
         document.title = `${t.headerTitle} | Lunchdejt`;
+        for (const id of ['footerAreas', 'footerRestaurants']) {
+            const label = document.getElementById(id);
+            if (label) label.textContent = t[id];
+        }
 
         const suggestion = document.getElementById('suggestRestaurantLink');
         document.getElementById('suggestRestaurantText').textContent = t.suggestRestaurant;
