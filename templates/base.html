@@ -1490,7 +1490,8 @@
 
         checkNewsBanner();
 
-        // Version check
+        {% if request.endpoint != 'display' %}
+        // Keep updates manual on pages with editable forms.
         const currentVersion = '{{ version }}';
 
         async function checkVersion() {
@@ -1522,6 +1523,7 @@
 
         // Check version on page load
         checkVersion();
+        {% endif %}
     </script>
 </body>
 </html>

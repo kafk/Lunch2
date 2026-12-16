@@ -74,7 +74,8 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.85'
+VERSION = '3.86'
+BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
 COLLECTION_NAME = 'restaurants'
@@ -3324,7 +3325,7 @@ def _scrape_url_raw(url, name, lang='sv'):
 def display():
     """Huvudsida - visa lunchmenyer."""
     track_visit(request.path)
-    return render_template('display.html', version=VERSION)
+    return render_template('display.html', version=VERSION, build_id=BUILD_ID), 200, {'Cache-Control': 'no-cache'}
 
 @app.route('/demo')
 def demo():
@@ -3651,7 +3652,7 @@ def get_storage():
 @app.route('/api/version', methods=['GET'])
 def get_version():
     """Returnera aktuell version."""
-    return jsonify({'version': VERSION})
+    return jsonify({'version': VERSION, 'build': BUILD_ID}), 200, {'Cache-Control': 'no-store'}
 
 @app.route('/api/cleanup', methods=['POST'])
 def cleanup_duplicates():

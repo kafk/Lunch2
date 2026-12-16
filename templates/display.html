@@ -3077,12 +3077,33 @@
 
     // Initialize UI language & favorites badge
     {% include 'dish_alerts_script.html' %}
+    const restoreMenu = history.state?.lunchMenuRestore;
+    if (restoreMenu) {
+        const {lunchMenuRestore, ...rest} = history.state;
+        history.replaceState(rest, '');
+    }
     applyLanguageUI();
     updateFavoritesBadge();
 
     // Auto-force-refresh if ?refresh=true is in the URL
     const urlParams = new URLSearchParams(window.location.search);
-    loadMenus(urlParams.get('refresh') === 'true');
+    if (restoreMenu) {
+        restaurantSearch.value = restoreMenu.search;
+        if (restoreMenu.favorites) toggleFavoritesFilter();
+        setDisplayView(restoreMenu.view);
+    }
+    loadMenus(!restoreMenu && urlParams.get('refresh') === 'true').then(() => {
+        if (restoreMenu) {
+            for (const select of document.querySelectorAll('.view-bar-card select[id]')) {
+                const value = restoreMenu.selections?.[select.id];
+                if (Array.from(select.options).some(option => option.value === value)) select.value = value;
+            }
+            renderViews();
+            requestAnimationFrame(() => window.scrollTo(0, restoreMenu.y));
+        }
+    });
+
+    {% include 'menu_auto_update.js' %}
 
     // Auto-uppdatera var 30:e minut (bra för display-läge)
     setInterval(() => loadMenus(), 30 * 60 * 1000);
