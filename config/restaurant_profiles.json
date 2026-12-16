@@ -1,0 +1,194 @@
+{
+  "tildas-restaurang": {
+    "id": "u9sF6j8spVoeOTDW3lf9",
+    "name": "Tildas Restaurang",
+    "area": "Rambergsstaden",
+    "address": "Herkulesgatan 7, Göteborg",
+    "lunch_hours": "11–15 vardagar"
+  },
+  "the-grill": {
+    "id": "VCAuE6tXxNJKGtX5YquA",
+    "name": "The Grill",
+    "area": "Kvillebäcken",
+    "address": "Kville Saluhall, Gustaf Dalénsgatan 2, Göteborg"
+  },
+  "mr-tomato": {
+    "id": "APBhz91GZUGJDRohEoGq",
+    "name": "Mr Tomato",
+    "area": "Rambergsstaden",
+    "address": "Brämaregatan 1, Göteborg"
+  },
+  "divan": {
+    "id": "Pm2X8IdlchSIqQVno75N",
+    "name": "Divan",
+    "area": "Kvillebäcken",
+    "address": "Nordanvindsgatan 2 B, Wieselgrenplatsen, GÖTEBORG"
+  },
+  "bistro-lindholmen": {
+    "id": "af11biyegxuw8iLSqKea",
+    "name": "Bistro Lindholmen",
+    "area": "Lindholmen",
+    "lunch_hours": "11–14 vardagar"
+  },
+  "gc": {
+    "id": "YYFxiqEJDRqQJEmnjbRC",
+    "name": "GC",
+    "area": "Rambergsstaden",
+    "address": "Gropegårdsgatan 10, Göteborg"
+  },
+  "tsukihana": {
+    "id": "1HOzqA8WL5ZBzDMbv22m",
+    "name": "Tsukihana",
+    "area": "Torslanda"
+  },
+  "albatross-lunch": {
+    "id": "AVhWYqwgOtIzJL66Wojq",
+    "name": "Albatross Lunch",
+    "area": "Skogome",
+    "address": "Lerbäcksvägen 50, Hisings Backa",
+    "lunch_hours": "11–14"
+  },
+  "roots": {
+    "id": "wSKw3CJlQvasPLQ4Q4ao",
+    "name": "Roots",
+    "area": "Lundby",
+    "address": "Gropegårdsgatan 2, Göteborg"
+  },
+  "zata": {
+    "id": "7pgRnVRJ6hJdW59b2fFC",
+    "name": "ZÄTA",
+    "area": "Lundby"
+  },
+  "sankt-jorgen": {
+    "id": "UT6K1IzcBRXMI6BrTeE0",
+    "name": "Sankt Jörgen",
+    "area": "Sankt Jörgen",
+    "address": "Sankt Jörgen Park, 417 05 Göteborg"
+  },
+  "lunchlabbet": {
+    "id": "2NRa77cLS7366jj4b7NL",
+    "name": "Lunchlabbet",
+    "area": "Säve",
+    "address": "Säve Flygplatsväg 25, Säve"
+  },
+  "mat-potatis": {
+    "id": "u9U7CO0ce1vnTH6xmmWL",
+    "name": "Mat & Potatis",
+    "area": "Hisings Backa",
+    "address": "Backa Bergögatan 18, HISINGS BACKA"
+  },
+  "kooperativet": {
+    "id": "W8rDHGqzlAw2LR4Dn3j7",
+    "name": "Kooperativet",
+    "area": "Lindholmen",
+    "address": "Anders Carlssons gata 2, Göteborg"
+  },
+  "ae-nordic-taste-lab": {
+    "id": "heqaM5qrcEpPJVkEAtJ0",
+    "name": "AE - Nordic Taste Lab",
+    "area": "Rambergsstaden",
+    "address": "Prästvägen 15, Göteborg"
+  },
+  "ferraris-kok": {
+    "id": "iWR17Hglrsw3mfyvnYOw",
+    "name": "Ferraris Kök",
+    "area": "Högsbo",
+    "address": "J.A. Wettergrens gata 14, Västra Frölunda"
+  },
+  "arya": {
+    "id": "fICa1JKk3jgSNNQ24g6t",
+    "name": "Arya",
+    "area": "Brunnsbo",
+    "address": "Exportgatan 37, Hisingsbacka"
+  },
+  "saras-husmanskost": {
+    "id": "GzgeQhr2sVghPjxf8OZ7",
+    "name": "Saras Husmanskost",
+    "area": "Ringön",
+    "address": "Kolgruvegatan 1, Göteborg"
+  },
+  "kock-rock": {
+    "id": "xfCjRqeDKqPUwyhH8EdR",
+    "name": "Kock & Rock",
+    "area": "Mölndal",
+    "address": "Argongatan 30, Mölndal"
+  },
+  "nya-etage": {
+    "id": "bgFUsYQAj1ygc295GCHg",
+    "name": "Nya Etage",
+    "area": "Mölndal",
+    "address": "Flöjelbergsgatan 2 A, Mölndal"
+  },
+  "tegel": {
+    "id": "QZD0Ov0HDkkHRryqPIiC",
+    "name": "Tegel",
+    "area": "Krokslätt, Mölndal",
+    "address": "Krokslätts Fabriker 66, Mölndal"
+  },
+  "conqrete": {
+    "id": "HWF0kHtGpqMehVYYZpuc",
+    "name": "Conqrete",
+    "area": "Mölndal",
+    "address": "Brogatan 14, Mölndal"
+  },
+  "backside": {
+    "id": "ubv3rYj8tLmhu6F3AWb0",
+    "name": "Backside",
+    "area": "Mölndal"
+  },
+  "delissimo-gamlestan": {
+    "id": "XD4xWt3Zd7Cw0JJOGiO7",
+    "name": "Delissimo Gamlestan",
+    "area": "Gamlestan",
+    "address": "Gamlestads Torg 7, Göteborg"
+  },
+  "west-end-arendal": {
+    "id": "90frasOUms0Y29JuPFVI",
+    "name": "West End Arendal",
+    "area": "Arendal",
+    "address": "Arendals Skans 25, Göteborg",
+    "lunch_hours": "11–13 vardagar"
+  },
+  "barrique": {
+    "id": "q8l78zVK5qINQafHE92B",
+    "name": "Barrique",
+    "area": "Heden",
+    "address": "Berzeliigatan 18, Göteborg"
+  },
+  "malins-skafferi": {
+    "id": "Wmo7BFDk6vLNnOsXVS08",
+    "name": "Malins Skafferi",
+    "area": "Nya Varvet",
+    "address": "Sven Källfeltsgata 3, Göteborg"
+  },
+  "stora-holm-sateri": {
+    "id": "CvwrsmSP8T6gdZ4u99fI",
+    "name": "Stora Holm Säteri",
+    "area": "Stora Holm",
+    "address": "Stora Holms Säteri, 417 46 Göteborg"
+  },
+  "star-bowling": {
+    "id": "O8EiXsvIGZ2J5yXnUIwc",
+    "name": "Star Bowling",
+    "area": "Stampen",
+    "address": "Odinsgatan 8, Göteborg"
+  },
+  "sultan-grill": {
+    "id": "sq0TtdpzYId9z6zceF8K",
+    "name": "Sultan Grill",
+    "area": "Backaplan",
+    "address": "Hisingsgatan 28-30, Göteborg"
+  },
+  "restaurang-gourme": {
+    "id": "v3XF99b2Pv23clrVQHTs",
+    "name": "Restaurang Gourmé",
+    "area": "Tuve",
+    "address": "Hildedalsgatan 12, Göteborg"
+  },
+  "nya-lunchexperten": {
+    "id": "D9Dq5CSsGtzeQtGzvMMg",
+    "name": "Nya Lunchexperten",
+    "area": "Aröd",
+    "address": "Aröds Industriväg 60, Hisings Backa"
+  }
+}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ restaurant.name }} – lunchmeny{% if restaurant.area %} i {{ restaurant.area }}{% endif %} | Lunchdejt{% endblock %}
+{% block styles %}
+<link rel="canonical" href="https://www.lunchdejt.se{{ url_for('restaurant_page', slug=slug) }}">
+<meta name="description" content="Lunch hos {{ restaurant.name }}{% if restaurant.area %} i {{ restaurant.area }}{% endif %}. Se tillgängliga lunchmenyer och restaurangens egen menykälla.">
+<style>
+    .restaurant-profile {max-width: 760px; margin: auto; padding: 1.25rem}
+    .restaurant-profile h1, .restaurant-profile h2 {margin: 1.2em 0 .4em}
+    .restaurant-profile p {margin: .5em 0}
+    .profile-menu {white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6}
+</style>
+{% endblock %}
+{% block content %}
+<article class="restaurant-profile">
+    <a href="{{ url_for('display') }}">← Alla lunchrestauranger</a>
+    <h1>{{ restaurant.name }} – lunchmeny</h1>
+    {% if restaurant.area %}<p><strong>Område:</strong> {{ restaurant.area }}</p>{% endif %}
+    {% if restaurant.address %}<p><strong>Adress:</strong> {{ restaurant.address }}</p>{% endif %}
+    {% if restaurant.lunch_hours %}<p><strong>Lunchtid:</strong> {{ restaurant.lunch_hours }}</p>{% endif %}
+    <p><a href="{{ restaurant.url }}">Restaurangens egen menykälla</a></p>
+    <h2>Dagens lunch · <time datetime="{{ date }}">{{ date }}</time></h2>
+    {% if today_menu %}<div class="profile-menu">{{ today_menu }}</div>
+    {% elif week_menu %}<p>Ingen separat dagsmeny bekräftad. Se den publicerade menyn nedan.</p>
+    {% else %}<p>Ingen dagsmeny bekräftad. Kontrollera restaurangens egen menykälla.</p>{% endif %}
+    <h2>Veckans lunch · vecka {{ week }}</h2>
+    {% if week_menu %}<div class="profile-menu">{{ week_menu }}</div>
+    {% else %}<p>Ingen separat veckomeny tillgänglig.</p>{% endif %}
+</article>
+{% endblock %}

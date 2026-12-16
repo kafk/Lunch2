@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort
 import requests
 from bs4 import BeautifulSoup
 import json
@@ -78,6 +78,8 @@ VERSION = '3.86'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 URLS_FILE = 'urls.json'
 RESTAURANTS_CONFIG_FILE = os.path.join('config', 'restaurants.json')
+with open(os.path.join(os.path.dirname(__file__), 'config', 'restaurant_profiles.json'), encoding='utf-8') as _profiles_file:
+    RESTAURANT_PROFILES = json.load(_profiles_file)
 COLLECTION_NAME = 'restaurants'
 STAGING_FILE = 'staging.json'
 VERSIONS_FILE = 'versions.json'
@@ -3325,7 +3327,43 @@ def _scrape_url_raw(url, name, lang='sv'):
 def display():
     """Huvudsida - visa lunchmenyer."""
     track_visit(request.path)
-    return render_template('display.html', version=VERSION, build_id=BUILD_ID), 200, {'Cache-Control': 'no-cache'}
+    links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in public_restaurants().items()}
+    return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links), 200, {'Cache-Control': 'no-cache'}
+
+
+def public_restaurants():
+    known_ids = {p['id']: slug for slug, p in RESTAURANT_PROFILES.items()}
+    known_names = {p['name']: slug for slug, p in RESTAURANT_PROFILES.items()}
+    directory = {}
+    for r in load_urls():
+        if not r.get('enabled', True):
+            continue
+        # Pin the path to the registration rather than changing it on rename.
+        rid = r.get('id')
+        slug = known_ids.get(rid, 'id-' + str(rid)) if rid else known_names.get(r['name'], slugify_name(r['name']).replace('_', '-'))
+        directory[slug] = {**RESTAURANT_PROFILES.get(slug, {}), **r}
+    return directory
+
+
+@app.get('/restaurang/<slug>')
+def restaurant_page(slug):
+    restaurant = public_restaurants().get(slug)
+    if not restaurant:
+        abort(404)
+    now = swedish_now()
+    menus = (get_cached_menus() or {}).get('menus', [])
+    menu = next((m for m in menus if m.get('success') and
+                 (m.get('name') == restaurant['name'] or m.get('url') == restaurant['url']) and _menu_cache_usable(m)), {})
+    text = (menu.get('menu_sv') or menu.get('menu') or '').strip()
+    day = ''
+    dated_today = menu.get('menu_date') == now.date().isoformat()
+    if text:
+        section = extract_today_section(text)
+        if dated_today or section.strip() != text:
+            day = section
+    return render_template('restaurant_page.html', version=VERSION, restaurant=restaurant,
+                           slug=slug, date=now.date().isoformat(), week=now.isocalendar()[1],
+                           today_menu=day, week_menu='' if dated_today else text)
 
 @app.route('/demo')
 def demo():
