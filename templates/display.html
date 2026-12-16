@@ -73,7 +73,24 @@
 
 <!-- Cards View -->
 <div id="cardsView" class="view-container active">
-    <div class="menu-grid" id="menuGrid"></div>
+    <div class="menu-grid" id="menuGrid"{% if initial_cards %} data-initial-menus{% endif %}>
+        {% for card in initial_cards %}
+        <article class="lab-card" id="disp-card-{{ card.restaurant.name.split()|join('_') }}">
+            <header class="lab-card-header">
+                <h2 class="lab-card-name"><a href="{{ url_for('restaurant_page', slug=card.slug) }}">{{ card.restaurant.name }}</a></h2>
+                {% if card.restaurant.area %}<span class="lab-card-area">{{ card.restaurant.area }}</span>{% endif %}
+            </header>
+            <div class="lab-card-content">
+                <p><strong>{{ 'Veckomeny' if card.weekly else 'Dagens lunch' }}</strong> · <time datetime="{{ menu_date }}">{{ menu_date }}</time></p>
+                {% if card.text %}<div class="initial-menu-text">{{ card.text }}</div>
+                {% else %}<p>Ingen aktuell lunchmeny bekräftad.</p>{% endif %}
+            </div>
+        </article>
+        {% else %}
+        {% if initial_cards is defined %}<p>Inga aktiva lunchrestauranger just nu.</p>{% endif %}
+        {% endfor %}
+    </div>
+    <noscript><style>.view-bar-card, .lang-switcher {display:none}</style></noscript>
 </div>
 
 <!-- List View (same as main page) -->
@@ -601,6 +618,7 @@
         line-height: 1.25;
     }
     .lab-card-name a {color: inherit; text-decoration: none}
+    .initial-menu-text {white-space: pre-line; overflow-wrap: anywhere}
     .lab-card-name a:hover, .lab-card-name a:focus-visible {text-decoration: underline}
     .lunch-footer {
         margin-top: 2rem;
@@ -2001,6 +2019,7 @@
 
     function renderViews() {
         updateDishAlerts();
+        if (menuGrid.hasAttribute('data-initial-menus') && loadingPlaceholders) return;
         const menusByName = new Map(allMenus.map(menu => [menu.name, menu]));
         const urls = getVisibleUrls(menusByName);
         const menus = urls.map(u => menusByName.get(u.name)).filter(Boolean);
@@ -2223,11 +2242,13 @@
 
         try {
             const urlsResponse = await fetch('/api/urls');
+            if (!urlsResponse.ok) throw new Error(`Restaurant directory: HTTP ${urlsResponse.status}`);
             allUrls = await urlsResponse.json();
 
             if (allUrls.length === 0) {
                 updateDishAlerts();
                 menuGrid.replaceChildren();
+                menuGrid.removeAttribute('data-initial-menus');
                 restaurantCount.textContent = I18N[currentLang].restaurantCount(0);
                 emptyState.style.display = 'block';
                 refreshBtn.disabled = false;
@@ -2250,6 +2271,7 @@
                         if (cacheData.updated_at) renderScrapedDateTime(cacheData.updated_at);
                         try {
                             renderViews();
+                            menuGrid.removeAttribute('data-initial-menus');
                         } catch (err) {
                             console.error("renderViews error:", err);
                         }
@@ -2275,11 +2297,11 @@
                     allMenus.push(menu);
                     const id = 'disp-card-' + escapeHtml(u.name).replace(/\s/g,'_');
                     const el = document.getElementById(id);
-                    if (el) el.outerHTML = cardHtml(u, menu);
+                    if (el && !menuGrid.hasAttribute('data-initial-menus')) el.outerHTML = cardHtml(u, menu);
                 } catch {
                     const id = 'disp-card-' + escapeHtml(u.name).replace(/\s/g,'_');
                     const el = document.getElementById(id);
-                    if (el) el.outerHTML = cardHtml(u, { success: false, menu: (currentLang === 'en' ? 'Network error' : 'Nätverksfel'), url: u.url, name: u.name });
+                    if (el && !menuGrid.hasAttribute('data-initial-menus')) el.outerHTML = cardHtml(u, { success: false, menu: (currentLang === 'en' ? 'Network error' : 'Nätverksfel'), url: u.url, name: u.name });
                 }
             }));
 
@@ -2289,12 +2311,19 @@
 
             // Populate the other views once all cards are done
             loadingPlaceholders = false;
+            if (!allMenus.length && menuGrid.hasAttribute('data-initial-menus')) throw new Error('No interactive menus available');
             renderViews();
+            menuGrid.removeAttribute('data-initial-menus');
 
         } catch (error) {
             loadingPlaceholders = false;
             restaurantCount.textContent = '';
-            menuGrid.innerHTML = `<div class="error-msg">${currentLang === 'en' ? 'Could not load menus' : 'Kunde inte hämta menyer'}</div>`;
+            console.warn('Menu refresh failed:', error);
+            if (!menuGrid.hasAttribute('data-initial-menus')) {
+                menuGrid.innerHTML = `<div class="error-msg">${currentLang === 'en' ? 'Could not load menus' : 'Kunde inte hämta menyer'}</div>`;
+            } else {
+                restaurantCount.textContent = currentLang === 'en' ? 'Showing saved menus' : 'Visar sparade menyer';
+            }
         }
 
         refreshBtn.disabled = false;

@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.90'
+VERSION = '3.91'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3336,7 +3336,16 @@ def display():
     track_visit(request.path)
     restaurants = public_restaurants()
     links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in restaurants.items()}
+    now = swedish_now()
+    cached = (get_cached_menus() or {}).get('menus', [])
+    initial_cards = []
+    for slug, restaurant in restaurants.items():
+        day, week = public_menu_sections(restaurant, cached, now)
+        show_week = bool(week and (now.weekday() >= 5 or not day))
+        initial_cards.append(dict(restaurant=restaurant, slug=slug, weekly=show_week,
+                                  text=week if show_week else day))
     return render_template('display.html', version=VERSION, build_id=BUILD_ID, profile_links=links,
+                           initial_cards=initial_cards, menu_date=now.date().isoformat(),
                            municipalities=area_directory(restaurants)[0]), 200, {'Cache-Control': 'no-cache'}
 
 
@@ -3370,6 +3379,8 @@ def restaurant_page(slug):
 def public_menu_sections(restaurant, menus, now):
     menu = next((m for m in menus if m.get('success') and
                  (m.get('name') == restaurant['name'] or m.get('url') == restaurant['url']) and _menu_cache_usable(m)), {})
+    if menu.get('menu_date') and menu['menu_date'] != now.date().isoformat():
+        return '', ''
     text = (menu.get('menu_sv') or menu.get('menu') or '').strip()
     day = ''
     dated_today = menu.get('menu_date') == now.date().isoformat()
