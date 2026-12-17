@@ -15,6 +15,7 @@ const restaurantAreas = new Map(Object.entries({
     'Kock & Rock': 'Mölndal',
     'Kooperativet': 'Lindholmen',
     'Lunchlabbet': 'Säve',
+    'Made In China': 'Linné',
     'Malins Skafferi': 'Nya Varvet',
     'Mat & Potatis': 'Hisings Backa',
     'Mr Tomato': 'Rambergsstaden',
