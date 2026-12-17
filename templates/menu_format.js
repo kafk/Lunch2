@@ -463,7 +463,11 @@
 
         if (Array.isArray(dishes) && dishes.length) {
             return dishes.flatMap(d => /^(?:c[ae]+sarsallad|caesar salad)\s+(?:eller|or)\s+(?:räksallad|shrimp salad)$/i.test(d.title) ?
-                d.title.split(/\s+(?:eller|or)\s+/i).map(title=>({title,description:''})) : [d]).map(({title, description}) => {
+                d.title.split(/\s+(?:eller|or)\s+/i).map(title=>({title,description:''})) : [d]).map(({title, description, section, section_note, price}, i, rows) => {
+                if (section || price) {
+                    const heading = section && section !== rows[i - 1]?.section ? `<strong class="week-day-name">${escapeHtml(section)}</strong>${section_note ? `<p>${escapeHtml(section_note)}</p>` : ''}` : '';
+                    return heading + renderLunchDish(title, description, [], price);
+                }
                 const tags = groupedDishTags(title, description);
                 const badges = tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
                 return `<div class="lunch-dish"><h3>${dishLabel(title,true)}</h3>${badges ? ` <span class="lunch-tags">${badges}</span>` : ''}${description ? `<p>${dishLabel(description)}</p>` : ''}</div>`;

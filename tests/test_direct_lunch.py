@@ -2,9 +2,10 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
+from bs4 import BeautifulSoup
 from engine.direct_lunch import (
     direct_lunch_site, extract_stora_holm_menu, extract_star_bowling_menu, parse_sultan_menu,
-    extract_malins_menu, extract_albatross_menu, ALBATROSS_LUNCH, canonical_lunch_url,
+    extract_malins_menu, extract_albatross_menu, extract_made_in_china, ALBATROSS_LUNCH, canonical_lunch_url,
 )
 
 with patch.dict('os.environ', {
@@ -19,6 +20,21 @@ NOW = datetime(2026, 12, 4, 10)
 
 
 class DirectLunchTests(unittest.TestCase):
+    def test_made_in_china_only_reads_lunch_items_and_one_price(self):
+        url = 'https://madeinchina.se/lunch'
+        self.assertEqual(direct_lunch_site(url), 'made-in-china')
+        html = '''<main><nav>Book a table</nav><div class="sqs-block-menu"><div class="menu-section">
+            <h2 class="menu-section-title">Bowls</h2><div class="menu-item">
+            <span class="menu-item-price-top">165</span><h3 class="menu-item-title">Lunch bowl</h3>
+            <p class="menu-item-description">Rice and vegetables</p><span class="menu-item-price-bottom">165</span>
+            </div></div></div></main>'''
+        menu, dishes = extract_made_in_china(BeautifulSoup(html, 'html.parser'))
+        self.assertEqual(menu, 'Bowls\nLunch bowl · 165\nRice and vegetables')
+        self.assertEqual(dishes[0]['price'], '165')
+        self.assertFalse(app._menu_cache_usable(dict(url=url, success=True, menu='Reservations', source='HTML')))
+        with self.assertRaisesRegex(ValueError, 'inga rätter'):
+            extract_made_in_china(BeautifulSoup('<main>Reservations · Lunch</main>', 'html.parser'))
+
     def test_known_pages_are_scraped_directly(self):
         cases = (
             ('https://www.malins-skafferi.se/lunch-35617798', 'malins'),

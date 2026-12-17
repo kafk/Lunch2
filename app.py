@@ -19,7 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from engine import barrique, saras
 from engine.direct_lunch import (
-    direct_lunch_site, extract_malins_menu, extract_stora_holm_menu, extract_star_bowling_menu,
+    direct_lunch_site, extract_made_in_china, extract_malins_menu, extract_stora_holm_menu, extract_star_bowling_menu,
     parse_sultan_menu, ALBATROSS_LUNCH, canonical_lunch_url, extract_albatross_menu,
 )
 from engine.delissimo import HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url
@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.95'
+VERSION = '3.96'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -2837,6 +2837,9 @@ def enrich_menu_languages(result, lang='sv'):
     if result.get('success') and menu_text:
         r_name = result.get('name', '')
         if result.get('lunch_dishes'):
+            if result.get('detected_lang') == 'en':
+                result.update(menu_sv=menu_text, menu_en=menu_text, lang=lang)
+                return result
             result.update(menu_sv=menu_text, menu_en=translate_culinary_text(menu_text), detected_lang='sv', lang=lang)
             result['menu'] = result['menu_en'] if lang == 'en' else menu_text
             return result
@@ -3087,6 +3090,13 @@ def _scrape_url_raw(url, name, lang='sv'):
 
         direct_site = direct_lunch_site(url)
         now = swedish_now()
+        if direct_site == 'made-in-china':
+            result = dict(name=name, url=url, source='HTML (Made In China)', scraped_at=now.strftime('%Y-%m-%d %H:%M'))
+            try:
+                menu, dishes = extract_made_in_china(soup)
+            except ValueError as error:
+                return dict(result, success=False, menu='', error=str(error))
+            return dict(result, success=True, menu=menu, lunch_dishes=dishes, detected_lang='en')
         if direct_site == 'albatross':
             result = dict(name=name, url=url, source='Albatross Golfkrog', menu_source_url=ALBATROSS_LUNCH,
                           scraped_at=now.strftime('%Y-%m-%d %H:%M'))
@@ -4546,6 +4556,8 @@ def _configured_menu_type(url, name):
 
 def _menu_cache_usable(menu):
     from engine.validator import menu_freshness_error
+    if direct_lunch_site(menu.get('url') or '') == 'made-in-china' and menu.get('source') != 'HTML (Made In China)':
+        return False
     if direct_lunch_site(menu.get('url') or '') == 'albatross' and (
         menu.get('menu_source_url') != ALBATROSS_LUNCH or not menu.get('menu_week')
     ):

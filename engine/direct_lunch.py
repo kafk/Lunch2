@@ -22,6 +22,8 @@ def direct_lunch_site(url):
 
     host = parsed.hostname.lower() if parsed.hostname else ''
     path = parsed.path.rstrip('/')
+    if host in ('madeinchina.se', 'www.madeinchina.se') and path == '/lunch':
+        return 'made-in-china'
     if ((host in ('albatrossgolfklubb.se', 'www.albatrossgolfklubb.se') and path == '/aeta')
             or (host in ('albatrossgolfkrog.se', 'www.albatrossgolfkrog.se') and path == '/lunch')):
         return 'albatross'
@@ -38,6 +40,32 @@ def direct_lunch_site(url):
 
 def canonical_lunch_url(url):
     return ALBATROSS_LUNCH if direct_lunch_site(url) == 'albatross' else url
+
+
+def extract_made_in_china(soup):
+    def text(node, selector):
+        element = node.select_one(selector)
+        return ' '.join(element.stripped_strings) if element else ''
+
+    dishes, sections = [], []
+    for section in soup.select('main .sqs-block-menu .menu-section'):
+        heading = text(section, '.menu-section-title')
+        note = text(section, '.menu-section-description')
+        rows = []
+        for item in section.select('.menu-item'):
+            title = text(item, '.menu-item-title')
+            if not title:
+                raise ValueError('Made In China: lunchrätt utan namn')
+            description = text(item, '.menu-item-description')
+            price = text(item, '.menu-item-price-top') or text(item, '.menu-item-price-bottom')
+            dishes.append(dict(title=title, description=description, price=price,
+                               section=heading, section_note=note))
+            rows.append('\n'.join(filter(None, (' · '.join(filter(None, (title, price))), description))))
+        if rows:
+            sections.append('\n'.join(filter(None, (heading, note, *rows))))
+    if not dishes:
+        raise ValueError('Made In China: inga rätter i lunchsidans menyblock')
+    return '\n\n'.join(sections), dishes
 
 
 def extract_albatross_menu(html, week):
