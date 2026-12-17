@@ -52,6 +52,7 @@
         <button id="dishBell" type="button" class="dish-bell" aria-haspopup="dialog" aria-controls="dishDialog" aria-label="Rättbevakningar">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v4l-2 3v1h18v-1l-2-3v-4a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2Zm-3 19a3 3 0 0 0 6 0Z"/></svg>
             <span id="dishBadge" hidden></span>
+            <span class="mobile-nav-label" id="mobileAlertsLabel">Notiser</span>
         </button>
         <span id="restaurantCount" role="status">{{ initial_cards|default([])|length }} restauranger</span>
     </div>
@@ -345,14 +346,48 @@
         box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
 
+    .mobile-nav-label { display: none; }
     @media (max-width: 768px) {
+        .gazette-wrapper { display: flex; flex-direction: column; }
+        .gazette-wrapper .header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; }
+        .gazette-wrapper .header-left, .gazette-wrapper .header-info { display: contents; }
+        .gazette-wrapper .header-temp { grid-column: 1 / -1; font-size: clamp(22px, 6vw, 28px) !important; }
+        .gazette-wrapper .header-add-link { grid-column: 1; align-self: center; justify-self: start; }
+        .gazette-wrapper .header-right { display: contents; }
+        .gazette-wrapper .lang-switcher { grid-column: 2; grid-row: 2; align-self: center; justify-self: end; }
+        .gazette-wrapper .lang-btn { padding: 6px; font-size: 11px; }
+        .gazette-wrapper .lang-switcher,
+        .gazette-wrapper .lang-btn { width: auto; min-width: 0; max-width: none; white-space: nowrap; }
+        .gazette-wrapper .date-time { grid-column: 1 / -1; min-width: 0; text-align: left; white-space: normal; font-size: 11px; }
+        .view-bar-card { order: -1; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--paper-border); border-radius: 0; background: transparent; box-shadow: none; gap: 6px; }
+        .view-bar-card .view-toggle { order: 1; font-size: 12px; color: var(--ink-muted); }
         .restaurant-search {
-            position: fixed;
-            bottom: 74px;
-            right: 16px;
-            max-width: calc(100vw - 32px);
-            z-index: 950;
+            position: relative;
+            flex-direction: column;
+            align-items: stretch;
+            width: 100%;
+            margin: 0;
         }
+        .restaurant-search input { width: 100%; box-sizing: border-box; font-size: 16px; height: 44px; padding-left: 40px; border-radius: 24px; background: white; }
+        .restaurant-search::before { content: ''; pointer-events: none; position: absolute; top: 14px; left: 15px; width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
+        .restaurant-search::after { content: ''; pointer-events: none; position: absolute; top: 27px; left: 27px; width: 7px; height: 2px; background: currentColor; transform: rotate(45deg); }
+        .restaurant-search .day-week-toggle-container:not(:has(button)) { display: none; }
+        .day-week-toggle-container { align-self: stretch; }
+        .day-week-toggle-container .day-toggle-btn { flex: 1; width: auto; max-width: none; min-height: 38px; align-items: center; }
+        .sidebar:has(.mobile-lunch-nav) { height: calc(60px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom); }
+        .sidebar .mobile-lunch-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+        .sidebar .mobile-lunch-nav > :is(a,button) {
+            position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 3px; width: 100%; min-width: 0; max-width: none; height: 48px; margin: 0; padding: 3px 0;
+            background: transparent; border: 0; box-shadow: none; border-radius: 12px; color: var(--ink-muted); font: 600 11px/1.2 var(--font-body);
+        }
+        .sidebar .mobile-lunch-nav > button.active { background: var(--bistro-green-light); color: var(--bistro-green); }
+        .mobile-lunch-nav svg { width: 18px; height: 18px; }
+        .mobile-lunch-nav .mobile-nav-label { display: inline; }
+        .mobile-lunch-nav .day-toggle-btn::before { content: '☀'; font-size: 18px; line-height: 18px; }
+        .mobile-lunch-nav #disp-btn-week::before { content: '▦'; }
+        .mobile-lunch-nav #favCountPill { position: absolute; top: 0; right: 3px; min-width: 0; padding: 0 3px; font-size: 10px; }
+        .mobile-lunch-nav #favCountPill[data-empty] { display: none; }
     }
 
     .view-toggle {
@@ -493,9 +528,10 @@
 
     @media (max-width: 768px) {
         .menu-grid {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
             gap: 12px;
         }
+        .menu-grid .lab-card { min-width: 0; overflow-wrap: anywhere; padding: 14px; }
     }
 
     .chip {
@@ -1319,6 +1355,7 @@
         if (refText) refText.textContent = t.refresh;
 
         const favFilterText = document.getElementById('favFilterText');
+        document.getElementById('mobileAlertsLabel').textContent = currentLang === 'en' ? 'Alerts' : 'Notiser';
         if (favFilterText) favFilterText.textContent = t.favorites;
 
         const todayBtn = document.getElementById('disp-btn-today');
@@ -1387,7 +1424,7 @@
 
     function updateFavoritesBadge() {
         const pill = document.getElementById('favCountPill');
-        if (pill) pill.textContent = favorites.length;
+        if (pill) { pill.textContent = favorites.length; pill.toggleAttribute('data-empty', !favorites.length); }
     }
 
     // Last scraped timestamp display (static scraped time, not ticking clock)
@@ -1775,6 +1812,27 @@
 
     // Initialize UI language & favorites badge
     {% include 'dish_alerts_script.html' %}
+    const mobileNav = document.querySelector('.sidebar-nav');
+    const mobileQuery = matchMedia('(max-width: 768px)');
+    const mobileControls = ['disp-btn-today', 'disp-btn-week', 'favFilterBtn', 'dishBell'].map(id => {
+        const control = document.getElementById(id);
+        const slot = document.createComment(id);
+        control.before(slot);
+        return {control, slot};
+    });
+    const homeLabel = document.createElement('span');
+    homeLabel.className = 'mobile-nav-label';
+    homeLabel.textContent = 'Lunch';
+    mobileNav.querySelector('a').append(homeLabel);
+    function arrangeMobileNav() {
+        mobileNav.classList.toggle('mobile-lunch-nav', mobileQuery.matches);
+        for (const {control, slot} of mobileControls) {
+            if (mobileQuery.matches) mobileNav.append(control);
+            else slot.after(control);
+        }
+    }
+    mobileQuery.addEventListener('change', arrangeMobileNav);
+    arrangeMobileNav();
     const restoreMenu = history.state?.lunchMenuRestore;
     if (restoreMenu) {
         const {lunchMenuRestore, ...rest} = history.state;
