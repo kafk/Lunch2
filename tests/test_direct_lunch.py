@@ -25,12 +25,12 @@ class DirectLunchTests(unittest.TestCase):
         self.assertEqual(direct_lunch_site(url), 'made-in-china')
         html = '''<main><nav>Book a table</nav><div class="sqs-block-menu"><div class="menu-section">
             <h2 class="menu-section-title">Bowls</h2><div class="menu-item">
-            <span class="menu-item-price-top">165</span><h3 class="menu-item-title">Lunch bowl</h3>
+            <span class="menu-item-price-top"><span>¥</span>165</span><h3 class="menu-item-title">Lunch bowl</h3>
             <p class="menu-item-description">Rice and vegetables</p><span class="menu-item-price-bottom">165</span>
             </div></div></div></main>'''
         menu, dishes = extract_made_in_china(BeautifulSoup(html, 'html.parser'))
-        self.assertEqual(menu, 'Bowls\nLunch bowl · 165\nRice and vegetables')
-        self.assertEqual(dishes[0]['price'], '165')
+        self.assertEqual(menu, 'Bowls\nLunch bowl · 165 kr\nRice and vegetables')
+        self.assertEqual(dishes[0]['price'], '165 kr')
         self.assertFalse(app._menu_cache_usable(dict(url=url, success=True, menu='Reservations', source='HTML')))
         with self.assertRaisesRegex(ValueError, 'inga rätter'):
             extract_made_in_china(BeautifulSoup('<main>Reservations · Lunch</main>', 'html.parser'))

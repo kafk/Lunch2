@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.96'
+VERSION = '3.97'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -4556,7 +4556,9 @@ def _configured_menu_type(url, name):
 
 def _menu_cache_usable(menu):
     from engine.validator import menu_freshness_error
-    if direct_lunch_site(menu.get('url') or '') == 'made-in-china' and menu.get('source') != 'HTML (Made In China)':
+    if direct_lunch_site(menu.get('url') or '') == 'made-in-china' and (
+        menu.get('source') != 'HTML (Made In China)' or '¥' in (menu.get('menu') or '')
+    ):
         return False
     if direct_lunch_site(menu.get('url') or '') == 'albatross' and (
         menu.get('menu_source_url') != ALBATROSS_LUNCH or not menu.get('menu_week')

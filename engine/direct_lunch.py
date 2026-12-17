@@ -58,6 +58,7 @@ def extract_made_in_china(soup):
                 raise ValueError('Made In China: lunchrätt utan namn')
             description = text(item, '.menu-item-description')
             price = text(item, '.menu-item-price-top') or text(item, '.menu-item-price-bottom')
+            price = re.sub(r'^¥?\s*(\d+(?:[,.]\d+)?)\s*(?:kr)?$', r'\1 kr', price, flags=re.I)
             dishes.append(dict(title=title, description=description, price=price,
                                section=heading, section_note=note))
             rows.append('\n'.join(filter(None, (' · '.join(filter(None, (title, price))), description))))
