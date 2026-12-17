@@ -41,7 +41,8 @@
                     if (!it.desc || /^(?:vänder|turns?)\.?$/i.test(it.desc.trim())) {
                         return renderLunchDish(category, currentLang==='en'?'Description unavailable':'Beskrivning saknas', /fisk|fish/i.test(category)?'Fisk':'', price);
                     }
-                    const tags = /vegetari/i.test(category) ? ['Vegetarisk'] : [];
+                    const tags = /vegetari/i.test(category) ? ['Vegetarisk'] :
+                        /kött|\bmeat\b/i.test(category) ? ['Kött'] : /fisk|\bfish\b/i.test(category) ? ['Fisk'] : [];
                     const [d] = lunchDishParts({parts:[it.desc],tags},'Tsukihana',currentLang==='en');
                     return renderLunchDish(d.title,d.description,d.tags,price);
                 }).join('')}
@@ -363,11 +364,14 @@
         if (named) tags.add(canonicalDishTag(named[1]));
         if (/^(?:dessert|fredagsmys):/i.test(title) || /vaniljglass|äppelpaj/i.test(main)) tags.add('Dessert');
         if (!/\b(?:eller|or|valfri|kan fås|kan göras|utan|without|inte|ej)\b/i.test(text)) {
-            const meat = /(?:oxfilé|köttfärs|nötfärs|fläsk|ryggbiff|högrev|hjortstek|pannbiff|gårdsgris|rapsgris|bacon|pancetta|salsiccia|skinka|salami|entrec[oô]te|schnitzel|bolognese|falukorv|kalvfärs|lammfärs|biff à la|biff a la|\bbeef\b|\bpork\b)/i.test(text);
+            const meat = /(?:oxfilé|oxjärp|köttfärs|nötfärs|fläsk|ryggbiff|högrev|hjortstek|pannbiff|gårdsgris|rapsgris|bacon|pancetta|salsiccia|skinka|salami|entrec[oô]te|schnitzel|bolognese|falukorv|kalvfärs|lammfärs|biff à la|biff a la|\bbeef\b|\bpork\b)/i.test(text);
             const chicken = /kyckling|chi(?:ck|k)en|drumsticks/i.test(text);
             const fish = /(?:fisk|\bfish|\blax|salmon|torsk|\bcod|kolja|\bsej|kummel|haddock|havsöring|havsabborre|sea bass|regnbågslax|strömming)/i.test(text);
             const shellfish = /skaldjur|räkor|räksallad|scampi|muss(el|lor)|prawns|shrimp|mussels/i.test(text);
+            const plantMain = /\btofu\s+bun\b|grönkålsomelett|\bkale omelette?\b/i.test(main);
             const vegetarian = /^(?:veg(?:o)?|vegetarian|vegetarisk[at]?)\b/i.test(title) || /\((?:vegetarisk[t]?|vegetarian)\)/i.test(text);
+            if (plantMain && !meat && !chicken && !fish && !shellfish &&
+                !['Kött','Kyckling','Fisk','Skaldjur','Vegansk'].some(tag => tags.has(tag))) tags.add('Vegetarisk');
             if (meat || chicken || fish || shellfish) {
                 tags.delete('Vegetarisk');
                 tags.delete('Vegansk');
