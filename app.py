@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort, Response
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort, Response, g
 from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '3.98'
+VERSION = '3.99'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3889,18 +3889,9 @@ def detect_device(ua):
 @app.after_request
 def set_visitor_cookie(response):
     """Sätt anonym sessionsidentifierare (cookie) om den saknas."""
-    try:
-        if not request.cookies.get('lunch_uid'):
-            uid = uuid.uuid4().hex[:16]
-            response.set_cookie(
-                'lunch_uid',
-                uid,
-                max_age=180 * 24 * 3600,
-                httponly=True,
-                samesite='Lax'
-            )
-    except Exception:
-        pass
+    if 'new_visitor_id' in g:
+        response.set_cookie('lunch_uid', g.new_visitor_id, max_age=180 * 24 * 3600,
+                            httponly=True, samesite='Lax')
     return response
 
 
@@ -3916,18 +3907,15 @@ def track_visit(page):
 
         # 2. Filtrera bort kända bots och crawlers
         ua = request.headers.get('User-Agent', '').lower()
-        bot_keywords = ['bot', 'crawler', 'spider', 'scraper', 'curl', 'python-requests', 'wget', 'bytespider', 'ahrefs', 'semrush']
+        bot_keywords = ['bot', 'crawler', 'spider', 'scraper', 'curl', 'python-requests', 'python-urllib', 'wget', 'bytespider', 'ahrefs', 'semrush']
         if any(kw in ua for kw in bot_keywords):
             return
 
-        # 3. Stabil besökaridentifiering: använd anonym cookie eller hash av IP som fallback
-        cookie_uid = request.cookies.get('lunch_uid')
-        if cookie_uid and len(cookie_uid) <= 36:
-            visitor_id = cookie_uid
-        else:
-            ip = request.headers.get('X-Forwarded-For', request.remote_addr or '')
-            ip = ip.split(',')[0].strip()
-            visitor_id = hashlib.sha256(ip.encode()).hexdigest()[:16]
+        visitor_id = request.cookies.get('lunch_uid')
+        if not visitor_id or len(visitor_id) > 36:
+            if 'new_visitor_id' not in g:
+                g.new_visitor_id = uuid.uuid4().hex[:16]
+            visitor_id = g.new_visitor_id
 
         today = swedish_now().strftime('%Y-%m-%d')
         now_dt = swedish_now()
