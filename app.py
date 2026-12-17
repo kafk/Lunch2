@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort, Response, g
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, abort, Response
 from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
@@ -75,7 +75,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '4.01'
+VERSION = '4.02'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3343,7 +3343,6 @@ def display_bookmark():
 @app.route('/')
 def display():
     """Huvudsida - visa lunchmenyer."""
-    track_visit(request.path)
     restaurants = public_restaurants()
     links = {r['name']: url_for('restaurant_page', slug=slug) for slug, r in restaurants.items()}
     now = swedish_now()
@@ -3506,7 +3505,6 @@ def area_page(slug):
 @app.route('/demo')
 def demo():
     """Scrape Lab utan adminlösenord."""
-    track_visit('/demo')
     return render_template('demo.html', version=VERSION)
 
 
@@ -3889,33 +3887,31 @@ def detect_device(ua):
 @app.after_request
 def set_visitor_cookie(response):
     """Sätt anonym sessionsidentifierare (cookie) om den saknas."""
-    if 'new_visitor_id' in g:
-        response.set_cookie('lunch_uid', g.new_visitor_id, max_age=180 * 24 * 3600,
-                            httponly=True, samesite='Lax')
+    if (request.method == 'GET' and request.endpoint in ('display', 'admin', 'demo')
+            and response.status_code == 200 and not skip_visit_request()):
+        response.cache_control.private = True
+        visitor_id = request.cookies.get('lunch_uid')
+        if not visitor_id or len(visitor_id) > 36:
+            response.set_cookie('lunch_uid', uuid.uuid4().hex[:16], max_age=180 * 24 * 3600,
+                                httponly=True, samesite='Lax')
     return response
+
+
+def skip_visit_request():
+    purpose = ' '.join(request.headers.get(h, '') for h in ('Sec-Purpose', 'Purpose', 'X-Purpose')).lower()
+    ua = request.headers.get('User-Agent', '').lower()
+    bots = ('bot', 'crawler', 'spider', 'scraper', 'curl', 'python-requests', 'python-urllib', 'wget',
+            'bytespider', 'ahrefs', 'semrush')
+    return 'prefetch' in purpose or 'preview' in purpose or any(kw in ua for kw in bots)
 
 
 def track_visit(page):
     """Spara ett sidbesök i Firestore för analytics med deduplicering och prefetch-filter."""
-    if not db:
+    visitor_id = request.cookies.get('lunch_uid')
+    if not db or not visitor_id or len(visitor_id) > 36 or skip_visit_request():
         return
     try:
-        # 1. Ignorera webbläsarens automatiska bakgrunds- och förladdningsanrop (Prefetch/Preview)
-        purpose = (request.headers.get('Sec-Purpose') or request.headers.get('Purpose') or request.headers.get('X-Purpose') or '').lower()
-        if 'prefetch' in purpose or 'preview' in purpose:
-            return
-
-        # 2. Filtrera bort kända bots och crawlers
         ua = request.headers.get('User-Agent', '').lower()
-        bot_keywords = ['bot', 'crawler', 'spider', 'scraper', 'curl', 'python-requests', 'python-urllib', 'wget', 'bytespider', 'ahrefs', 'semrush']
-        if any(kw in ua for kw in bot_keywords):
-            return
-
-        visitor_id = request.cookies.get('lunch_uid')
-        if not visitor_id or len(visitor_id) > 36:
-            if 'new_visitor_id' not in g:
-                g.new_visitor_id = uuid.uuid4().hex[:16]
-            visitor_id = g.new_visitor_id
 
         today = swedish_now().strftime('%Y-%m-%d')
         now_dt = swedish_now()
@@ -3939,14 +3935,18 @@ def track_visit(page):
             'visit_log': firestore.ArrayUnion([visit_entry]),
         }, merge=True)
     except Exception:
-        pass
+        app.logger.exception('Could not record page visit')
 
 
 @app.route('/api/track', methods=['POST'])
 def api_track():
     """Ta emot ett sidbesök från klienten."""
     data = request.get_json(silent=True) or {}
-    page = data.get('page', '/')
+    page = data.get('page') if isinstance(data, dict) else None
+    if page not in ('/', '/demo', '/admin'):
+        return jsonify(error='Ogiltig sida'), 400
+    if page == '/admin' and not session.get('admin'):
+        abort(401)
     track_visit(page)
     return jsonify({'ok': True})
 
@@ -4080,7 +4080,6 @@ def admin():
     """Admin-panel (kräver inloggning)."""
     if not session.get('admin'):
         return redirect(url_for('admin_login'))
-    track_visit('/admin')
     return render_template('admin.html', version=VERSION, section='overview', **restaurant_tips_context()), 200, {
         'Cache-Control': 'private, no-store',
     }

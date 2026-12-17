@@ -1424,6 +1424,24 @@
 
     {% block scripts %}{% endblock %}
 
+    {% if request.endpoint in ('display', 'admin', 'demo') %}
+    <script>
+        (() => {
+            function recordWhenVisible() {
+                if (document.visibilityState !== 'visible') return;
+                document.removeEventListener('visibilitychange', recordWhenVisible);
+                fetch({{ url_for('api_track')|tojson }}, {
+                    method: 'POST', credentials: 'same-origin', keepalive: true,
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({page: {{ request.path|tojson }}})
+                }).then(r => { if (!r.ok) console.warn('Visit tracking:', r.status); })
+                  .catch(error => console.warn('Visit tracking:', error));
+            }
+            document.addEventListener('visibilitychange', recordWhenVisible);
+            recordWhenVisible();
+        })();
+    </script>
+    {% endif %}
     <script>
         // News banner dismiss & expiry check
         const NEWS_BANNER_KEY = 'dismissed_news_nordic_taste_lab_v38';
