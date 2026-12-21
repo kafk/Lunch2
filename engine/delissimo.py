@@ -6,19 +6,31 @@ from pypdf import PdfReader
 
 
 HOME = 'https://delissimo.se/'
-_PDF_PATH = re.compile(r'/wp-content/uploads/\d{4}/\d{2}/(?:Gamle|Gamlestan)\.pdf', re.I)
+_UPLOAD_PDF_PATH = re.compile(r'/wp-content/uploads/\d{4}/\d{2}/[^/]+\.pdf', re.I)
+_PDF_PATH = re.compile(
+    r'/wp-content/uploads/\d{4}/\d{2}/(?:gamle(?:stan|staden)?)(?:[-_][^/]+)?\.pdf',
+    re.I,
+)
 _WEEKDAYS = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
 _DISH = re.compile(r'^(kött|fågel|kyckling|fisk|vegetariskt|pasta\b[^:]*|dessert)\s*:\s*(\S.*)', re.I)
 _WEEK = re.compile(r'\b(?:vecka|week|v\.?)[ \t]*\d{1,2}\b', re.I)
 
 
-def gamlestaden_pdf_url(href):
-    """Accept only the two known lunch PDFs on Delissimo's own site."""
+def upload_pdf_url(href):
+    """Accept any lunch PDF uploaded on Delissimo's own site."""
     parsed = urlsplit(urljoin(HOME, href))
     if (parsed.scheme in ('http', 'https')
             and parsed.netloc in ('delissimo.se', 'www.delissimo.se')
-            and _PDF_PATH.fullmatch(parsed.path)):
+            and _UPLOAD_PDF_PATH.fullmatch(parsed.path)):
         return urlunsplit(('https', parsed.netloc, parsed.path, '', ''))
+    return None
+
+
+def gamlestaden_pdf_url(href):
+    """Accept Gamlestaden lunch PDFs on Delissimo's own site, including numbered WordPress uploads."""
+    url = upload_pdf_url(href)
+    if url and _PDF_PATH.fullmatch(urlsplit(url).path):
+        return url
     return None
 
 

@@ -22,7 +22,10 @@ from engine.direct_lunch import (
     direct_lunch_site, extract_made_in_china, extract_malins_menu, extract_stora_holm_menu, extract_star_bowling_menu,
     parse_sultan_menu, ALBATROSS_LUNCH, canonical_lunch_url, extract_albatross_menu,
 )
-from engine.delissimo import HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url
+from engine.delissimo import (
+    HOME as DELISSIMO_HOME, extract_layout_menu, gamlestaden_pdf_url,
+    upload_pdf_url as delissimo_upload_pdf_url,
+)
 try:
     from zoneinfo import ZoneInfo
 except ImportError:
@@ -75,7 +78,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '4.02'
+VERSION = '4.03'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -803,7 +806,7 @@ def _scrape_delissimo(url, name, session):
         links = {
             pdf for link in soup.find_all('a', href=True)
             if re.sub(r'[^a-z]', '', link.get_text().lower()) in ('gamlestaden', 'gamlestan')
-            if (pdf := gamlestaden_pdf_url(link['href']))
+            if (pdf := delissimo_upload_pdf_url(link['href']))
         }
         if len(links) != 1:
             raise ValueError('missing or ambiguous Gamlestaden lunch link')
@@ -2939,7 +2942,8 @@ def _scrape_url_raw(url, name, lang='sv'):
                 return dict(result, menu='', success=False, error=str(error))
 
         if gamlestaden_pdf_url(url) or (
-                url.rstrip('/') == DELISSIMO_HOME.rstrip('/') and name.strip().casefold() == 'delissimo'):
+                url.rstrip('/') == DELISSIMO_HOME.rstrip('/')
+                and name.strip().casefold() in ('delissimo', 'delissimo gamlestan', 'delissimo gamlestaden')):
             return _scrape_delissimo(url, name, session)
 
         # SPECIAL: Nordic Taste Lab – Compass Group bildmeny med veckonummer-probing & OCR

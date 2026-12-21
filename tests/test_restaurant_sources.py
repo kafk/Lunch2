@@ -62,6 +62,13 @@ class RestaurantSourceTests(unittest.TestCase):
             (self.pdf, self.old_pdf.replace('https:', 'http:'), self.old_pdf),
             (self.old_pdf, '/wp-content/uploads/2026/12/Gamlestan.pdf',
              self.pdf.replace('/11/', '/12/')),
+            (self.old_pdf, 'http://delissimo.se/wp-content/uploads/2026/12/Gamle-1.pdf',
+             'https://delissimo.se/wp-content/uploads/2026/12/Gamle-1.pdf'),
+            ('https://delissimo.se/wp-content/uploads/2026/12/Gamle-1.pdf',
+             '/wp-content/uploads/2026/12/Gamlestaden.pdf',
+             'https://delissimo.se/wp-content/uploads/2026/12/Gamlestaden.pdf'),
+            (self.old_pdf, '/wp-content/uploads/2026/12/Gamlestaden-2.pdf',
+             'https://delissimo.se/wp-content/uploads/2026/12/Gamlestaden-2.pdf'),
         ):
             with self.subTest(href=href):
                 session = self.delissimo_session(
