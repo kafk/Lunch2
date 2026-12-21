@@ -186,6 +186,42 @@ class RestaurantSourceTests(unittest.TestCase):
             'name': 'Delissimo', 'menu': text, 'success': True
         })['menu'], text)
 
+    def test_delissimo_canva_single_glyph_pdf_with_holiday_days(self):
+        lines = [
+            (100, 60, 'MÅNDAG'),
+            (140, 80, 'KÖTT: Black and White med fläskfilé.'),
+            (180, 60, 'TISDAG'),
+            (220, 80, 'FISK: Hummersoppa med laxfilé.'),
+            (260, 60, 'ONSDAG'),
+            (300, 80, 'FÅGEL: Grillad kycklinginnerfilé.'),
+            (340, 60, 'TORSDAG'),
+            (380, 80, 'GOD JUL ÖNSKAR VI PÅ DELISSIMO!'),
+            (420, 60, 'FREDAG'),
+            (460, 80, 'ÖPPET SOM VANLIGA MED À LA CARTÈ-MENY'),
+            (520, 120, 'V E C K A N S'),
+            (560, 80, 'VECKANS PIZZA - VEGETALE'),
+        ]
+        page = Mock()
+
+        def emit(visitor_text):
+            # Rotated diagonal branding must be ignored.
+            visitor_text('D', (0.5, 0.5, -0.5, 0.5, 0, 0), (1, 0, 0, 1, 100, 100), {}, 12)
+            for y, x, text in reversed(lines):
+                for idx, ch in enumerate(text):
+                    visitor_text(ch, (1, 0, 0, 1, 0, 0), (1, 0, 0, 1, x + idx * 8, y), {}, 12)
+
+        page.extract_text.side_effect = emit
+        with patch('engine.delissimo.PdfReader', return_value=Mock(pages=[page])):
+            text = self.application.extract_layout_menu(b'%PDF-fixture')
+        self.assertEqual(text, (
+            'Måndag\nKött: Black and White med fläskfilé.\n'
+            'Tisdag\nFisk: Hummersoppa med laxfilé.\n'
+            'Onsdag\nKyckling: Grillad kycklinginnerfilé.\n'
+            'Torsdag\nGOD JUL ÖNSKAR VI PÅ DELISSIMO!\n'
+            'Fredag\nÖPPET SOM VANLIGA MED À LA CARTÈ-MENY'
+        ))
+        self.assertTrue(self.application._complete_weekday_menu(text))
+
     def test_wrongly_ordered_pdf_cache_is_rejected(self):
         menu = {
             'name': 'Delissimo', 'url': self.pdf, 'success': True,
