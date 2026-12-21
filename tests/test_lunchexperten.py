@@ -49,6 +49,18 @@ class FacebookMenuTests(unittest.TestCase):
             self.assertFalse(self.read()['success'])
             self.assertEqual(ocr.call_count, 2)
 
+    def test_holiday_short_week_and_friday_advance_post(self):
+        self.now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        self.post.update(
+            time='2026-12-18T14:00:00Z',
+            url=f'https://www.facebook.com/{le.PAGE_ID}/posts/pfbid02holiday',
+        )
+        menu = '\n\n'.join(day + '\nJulbordslunch' for day in ('Måndag', 'Tisdag', 'Onsdag'))
+        with patch.object(le, '_image_menu', return_value=menu):
+            result = self.read()
+        self.assertTrue(result['success'])
+        self.assertEqual((result['menu'], result['menu_week']), (menu, 52))
+
     def test_other_sources_and_old_posts_are_skipped(self):
         for change in ({'facebookId': 'other'}, {'time': '2026-11-30T12:00:00Z'},
                        {'media': [{'photo_image': {'uri': 'https://example.com/image.jpg'}}]},
@@ -56,5 +68,7 @@ class FacebookMenuTests(unittest.TestCase):
                        {'url': 'https://example.com/'}):
             with self.subTest(change=change), patch.object(le, '_image_menu') as ocr:
                 self.session.get.return_value.json.return_value = [dict(self.post, **change)]
-                self.assertFalse(self.read()['success'])
+                result = self.read()
+                self.assertFalse(result['success'])
+                self.assertTrue(result['error'])
                 ocr.assert_not_called()

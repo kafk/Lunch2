@@ -11,11 +11,22 @@ from .instagram_menu import _image_menu
 PAGE_ID = '61568058688807'
 PAGE_PATH = f'/p/Nya-Lunchexperten-{PAGE_ID}'
 TASK_ID = 'KjEgqbqbW6bmkdkyI'
+_WEEKDAYS = ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')
 
 
 def is_source(url):
     p = urlsplit(url)
     return p.scheme == 'https' and p.netloc == 'www.facebook.com' and p.path.rstrip('/') == PAGE_PATH
+
+
+def _is_page_post_url(post_url):
+    p = urlsplit(post_url)
+    if p.scheme != 'https' or p.netloc != 'www.facebook.com':
+        return False
+    if p.path == '/permalink.php':
+        q = parse_qs(p.query)
+        return q.get('id') == [PAGE_ID] and bool(q.get('story_fbid'))
+    return p.path.startswith((f'/{PAGE_ID}/posts/', f'{PAGE_PATH}/posts/'))
 
 
 def fetch_menu(url, name, now, session):
@@ -36,22 +47,25 @@ def fetch_menu(url, name, now, session):
         posts = response.json()
         if not isinstance(posts, list):
             raise ValueError('Ogiltigt Facebook-dataset')
-        earliest = now.date() - timedelta(days=now.weekday() + 1)
+        earliest = now.date() - timedelta(days=now.weekday() + 3)
         candidates = []
+        latest_page_date = None
         for post in posts[:5]:
             if not isinstance(post, dict) or str(post.get('facebookId')) != PAGE_ID:
                 continue
             post_url = post.get('url') or ''
-            p = urlsplit(post_url)
-            if not (p.scheme == 'https' and p.netloc == 'www.facebook.com'
-                    and p.path == '/permalink.php' and parse_qs(p.query).get('id') == [PAGE_ID]
-                    and parse_qs(p.query).get('story_fbid')):
+            if not _is_page_post_url(post_url):
                 continue
             try:
                 published = datetime.fromisoformat((post.get('time') or '').replace('Z', '+00:00'))
             except ValueError:
                 continue
-            if not published.tzinfo or published > now or published.astimezone(now.tzinfo).date() < earliest:
+            if not published.tzinfo or published > now:
+                continue
+            local_date = published.astimezone(now.tzinfo).date()
+            if latest_page_date is None or local_date > latest_page_date:
+                latest_page_date = local_date
+            if local_date < earliest:
                 continue
             for media in post.get('media') or []:
                 if not isinstance(media, dict):
@@ -65,6 +79,11 @@ def fetch_menu(url, name, now, session):
                     if target.scheme == 'https' and re.fullmatch(r'[\w.-]+\.fbcdn\.net', target.netloc):
                         candidates.append((published, post_url, image))
                         break
+        if not candidates:
+            if latest_page_date is not None:
+                reasons.append(f'Senaste Facebook-inlägg i Apify är från {latest_page_date.isoformat()}')
+            else:
+                reasons.append(f'Inga matchande bildinlägg i Apify ({len(posts)} poster)')
         seen = set()
         for _, post_url, image in sorted(candidates, key=lambda item: item[0], reverse=True):
             if image in seen:
@@ -77,11 +96,13 @@ def fetch_menu(url, name, now, session):
             except (requests.RequestException, ValueError, KeyError, TypeError, IndexError) as error:
                 reasons.append(f'Facebook image OCR: {type(error).__name__}')
                 continue
-            if text and all(re.search(rf'(?m)^{day}\n[^\n]+', text) for day in
-                            ('Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag')):
+            day_count = sum(1 for day in _WEEKDAYS if re.search(rf'(?m)^{day}\n[^\n]+', text)) if text else 0
+            if day_count >= 2:
                 year, week = now.isocalendar()[:2]
                 return dict(base, success=True, menu=text, menu_source_url=post_url,
                             menu_year=year, menu_week=week)
+            if text:
+                reasons.append(f'Facebook OCR: bara {day_count} vardagar hittades')
     except requests.RequestException as error:
         reasons.append(type(error).__name__)
     except (ValueError, KeyError, TypeError, IndexError) as error:
