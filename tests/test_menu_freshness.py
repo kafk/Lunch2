@@ -118,10 +118,13 @@ class MenuFreshnessIntegrationTests(unittest.TestCase):
         self.assertEqual(menus[0]['menu'], '')
 
     def test_failure_is_not_retried_before_deadline(self):
-        self.menu.update(success=False, menu='', retry_after='2026-11-09T10:30:00')
+        self.menu.update(success=False, menu='', scraped_at='2026-11-02 08:00',
+                         error='Current menu unavailable: source returned 500', retry_after='2026-11-09T10:30:00')
         menus, count, _ = self.request([self.menu], Mock(), query='')
         self.assertEqual(count, 0)
         self.assertFalse(menus[0]['success'])
+        self.assertEqual(menus[0]['error'], self.menu['error'])
+        self.assertEqual(menus[0]['retry_after'], self.menu['retry_after'])
 
     def test_failed_menu_retried_after_deadline(self):
         self.menu.update(success=False, menu='', retry_after='2026-11-09T09:30:00')

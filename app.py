@@ -78,7 +78,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '4.05'
+VERSION = '4.06'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3135,7 +3135,7 @@ def _scrape_url_raw(url, name, lang='sv'):
             }
         if direct_site == 'stora-holm':
             try:
-                menu_text = extract_stora_holm_menu(response.text, now.isocalendar().week)
+                menu_text = extract_stora_holm_menu(response.text, now)
             except ValueError as error:
                 return {
                     'name': name, 'url': url, 'menu': '', 'success': False,
@@ -4656,7 +4656,7 @@ def get_menus():
             )
             if not needs_retry:
                 cached['menus'] = [
-                    menu if _menu_cache_usable(menu) else _unavailable_menu(menu, 'saved menu expired')
+                    menu if not menu.get('success') or _menu_cache_usable(menu) else _unavailable_menu(menu, 'saved menu expired')
                     for menu in cached.get('menus', [])
                 ]
                 postprocess(cached.get('menus', []))
@@ -4685,7 +4685,7 @@ def get_menus():
         pending = next((menu for menu in (cached_doc or {}).get('menus', [])
                         if menu.get('url') == url_data['url']), None)
         if retry_cached_only and pending and not _menu_retry_due(pending):
-            return pending if _menu_cache_usable(pending) else _unavailable_menu(pending, 'saved menu expired')
+            return pending if not pending.get('success') or _menu_cache_usable(pending) else _unavailable_menu(pending, 'saved menu expired')
         try:
             res = scrape_url(url_data['url'], url_data['name'], lang=lang)
             if res.get('success') and not _menu_cache_usable(res):

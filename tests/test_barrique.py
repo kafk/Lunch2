@@ -52,6 +52,18 @@ class BarriqueTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     barrique.parse_menu(html, NOW)
 
+    def test_explicit_holiday_hours_override_grouped_dishes(self):
+        html = menu_html().replace('v 47', 'v 52').replace('<p>PANNBIFF', (
+            '<p>LUNCH ENDAST TISDAG 22/12</p><p>Julstängt resten av veckan</p>'
+            '<p>LUNCH ON TUESDAY ONLY</p><p>PANNBIFF'
+        )).replace('<p>KOLJAFILÉ', '<p>JULSTÄNGT</p><p>CLOSED FOR CHRISTMAS</p><p>KOLJAFILÉ')
+        now = datetime(2026, 12, 22)
+        days = barrique.parse_menu(html, now)['menu_sv'].split('\n\n')
+        self.assertIn('Pannbiff', days[1])
+        self.assertEqual(days[2:5], ['Onsdag\nJulstängt', 'Torsdag\nJulstängt', 'Fredag\nJulstängt'])
+        with self.assertRaisesRegex(ValueError, 'datum'):
+            barrique.parse_menu(html.replace('22/12', '15/12'), now)
+
     def test_flask_dispatch_never_falls_through_to_pdf_and_rejects_old_cache(self):
         import app
         session = Mock()

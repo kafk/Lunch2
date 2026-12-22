@@ -36,6 +36,10 @@ def gamlestaden_pdf_url(href):
 
 def _join_row(items):
     ordered = sorted(items, key=lambda item: item[0])
+    # Canva can repeat the page title at the last glyph of a weekday heading.
+    glyph_positions = {x for x, text in ordered if len(text) == 1}
+    ordered = [(x, text) for x, text in ordered
+               if not (x in glyph_positions and text.strip().upper() == 'VECKANS LUNCH')]
     if all(len(text) == 1 for _, text in ordered):
         line = ''.join(text for _, text in ordered)
     else:

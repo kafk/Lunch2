@@ -107,13 +107,33 @@ class DirectLunchTests(unittest.TestCase):
             '<p>Sallad, smör och bröd samt kaffe ingår.</p>'
             '<p>MED RESERVATION FÖR ÄNDRING</p><p>FIKA</p></main>'
         )
-        menu = extract_stora_holm_menu(html, 49)
+        menu = extract_stora_holm_menu(html, NOW)
         self.assertIn('VECKANS SOPPA\nRostad grönkålssoppa', menu)
         self.assertIn('Torsdag: Enchiladas', menu)
         self.assertNotIn('Sallad, smör', menu)
         self.assertNotIn('FIKA', menu)
         with self.assertRaisesRegex(ValueError, 'aktuell vecka'):
-            extract_stora_holm_menu(html, 50)
+            extract_stora_holm_menu(html, NOW + timedelta(weeks=1))
+
+    def test_holiday_menus_keep_confirmed_service_separate_from_missing_days(self):
+        now = datetime(2026, 12, 22)
+        html = ('<div class="lunch-menu"><h2>Lunchmeny v 52</h2>'
+                '<p>Måndag</p><p>Julbord 299:-</p><p>Tisdag</p><p>Julbord 299:-</p>'
+                '<p>Onsdag</p><p>Torsdag</p><p>Fredag</p><p>JULBORD</p><p>Förbokning</p></div>')
+        self.assertIn('Fredag\nIngen lunchmeny publicerad\n\nJulbord: Förbokning', extract_albatross_menu(html, 52))
+        html = '<div class="h24_collection"><h2>Lunch v 52</h2><p>Vi har nu stängt för julledigheter och öppnar åter den 12/1.</p></div>'
+        self.assertIn('öppnar åter den 12/1', extract_malins_menu(html, now))
+        with self.assertRaises(ValueError):
+            extract_malins_menu(html, now + timedelta(weeks=1))
+        html = ('<p>JULSTÄNGT 23/12-8/1</p><p>DAGENS LUNCH</p><h2>VECKA 52, 21-22</h2>'
+                '<p>Måndag: Soppa</p><p>Tisdag: Gratäng</p><p>MED RESERVATION</p>')
+        self.assertIn('Onsdag: JULSTÄNGT 23/12-8/1', extract_stora_holm_menu(html, now))
+        with self.assertRaisesRegex(ValueError, 'onsdag'):
+            extract_stora_holm_menu(html.replace('23/12', '24/12'), now)
+        html = '<h2>Tisdag vecka 52</h2><p>Idag serverar vi klassisk svensk julbordsbuffé.</p><h2>Varje vecka</h2>'
+        self.assertIn('julbordsbuffé', extract_star_bowling_menu(html, now))
+        with self.assertRaisesRegex(ValueError, 'veckodag'):
+            extract_star_bowling_menu(html, now + timedelta(days=1))
 
     def test_star_bowling_extracts_categories_without_weekly_footer(self):
         html = (

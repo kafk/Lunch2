@@ -89,15 +89,16 @@ def extract_albatross_menu(html, week):
             if day in days:
                 raise ValueError('Albatross: dubblerad veckodag')
             days[day] = []
-        elif line.casefold() == 'julbord' and list(days) == list(_DAYS) and days['Fredag']:
+        elif (line.casefold() == 'julbord' and list(days) == list(_DAYS)
+              and (days['Fredag'] or line == 'JULBORD' and not all(days[d] for d in _DAYS[:-1]))):
             in_note = True
         elif in_note:
             notes.append(line)
         elif days:
             days[next(reversed(days))].append(re.sub(r':--+$', ':-', line))
-    if tuple(days) != _DAYS or not all(days.values()):
-        raise ValueError('Albatross: fem ifyllda vardagar krävs')
-    menu = '\n\n'.join('\n'.join([day, *dishes]) for day, dishes in days.items())
+    if tuple(days) != _DAYS or not any(days.values()):
+        raise ValueError('Albatross: veckomenyn saknar dagar eller rätter')
+    menu = '\n\n'.join('\n'.join([day, *(dishes or ['Ingen lunchmeny publicerad'])]) for day, dishes in days.items())
     return menu + ('\n\nJulbord: ' + ' '.join(notes) if notes else '')
 
 
@@ -128,6 +129,9 @@ def extract_malins_menu(html, now):
     if start is None:
         raise ValueError('Malins Skafferis aktuella veckomeny kunde inte avgränsas')
     menu = lines[start:end]
+    if (int(match.group(1)) == week_number and len(menu) >= 2
+            and re.match(r'^Vi har (?:nu )?stängt för jul', menu[1], re.I)):
+        return '\n'.join(menu[:2])
     if not all(re.search(rf'(?im)^{day}\b', '\n'.join(menu)) for day in _DAYS):
         raise ValueError('Malins Skafferis meny saknar en eller flera vardagar')
     if int(match.group(1)) != week_number or not (
@@ -146,10 +150,10 @@ def extract_malins_menu(html, now):
     return '\n'.join(menu)
 
 
-def extract_stora_holm_menu(html, week_number):
+def extract_stora_holm_menu(html, now):
     text = BeautifulSoup(html, 'lxml').get_text('\n', strip=True)
     heading = re.search(r'(?im)^\s*VECKA\s+(\d{1,2})\s*,[^\n]*', text)
-    if not heading or int(heading.group(1)) != week_number:
+    if not heading or int(heading.group(1)) != now.isocalendar().week:
         raise ValueError('Stora Holm Säteris meny är inte märkt med aktuell vecka')
 
     end = re.search(r'(?im)^\s*MED RESERVATION\b', text[heading.end():])
@@ -161,8 +165,23 @@ def extract_stora_holm_menu(html, week_number):
     service = re.search(r'(?im)^\s*Sallad,\s*smör\b', menu)
     if service:
         menu = menu[:service.start()].rstrip()
-    for day in _DAYS:
+    closure = re.search(r'(?i)\b(JULSTÄNGT\s+(\d{1,2}/\d{1,2})\s*[-–]\s*(\d{1,2}/\d{1,2}))\s+DAGENS LUNCH\s*$',
+                        text[:heading.start()])
+    closed_dates = set()
+    if closure:
+        monday = now.date() - timedelta(days=now.weekday())
+        # Only use a closure beginning in this menu week, including across New Year.
+        for offset in range(5):
+            start = monday + timedelta(days=offset)
+            if f'{start.day}/{start.month}' == closure[2]:
+                end_day, end_month = map(int, closure[3].split('/'))
+                end_date = start.replace(year=start.year + (end_month < start.month), month=end_month, day=end_day)
+                closed_dates = {i for i in range(offset, 5) if monday + timedelta(days=i) <= end_date}
+    for i, day in enumerate(_DAYS):
         if not re.search(rf'(?im)^{re.escape(day)}\s*:', menu):
+            if i in closed_dates:
+                menu += f'\n{day}: {closure[1]}'
+                continue
             raise ValueError(f'Stora Holm Säteris meny saknar {day.lower()}')
     return menu
 
@@ -187,6 +206,8 @@ def extract_star_bowling_menu(html, now):
     end = next((index for index in range(start + 1, len(lines))
                 if lines[index].casefold() == 'varje vecka'), len(lines))
     menu_lines = [line for line in lines[start:end] if line]
+    if len(menu_lines) == 2 and re.fullmatch(r'Idag serverar vi\b[^.!?]*\bjulbord\w*[.!]?', menu_lines[1], re.I):
+        return '\n'.join(menu_lines)
     category_names = {
         'kött': 'Kött',
         'fisk': 'Fisk',

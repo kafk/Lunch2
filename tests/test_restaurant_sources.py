@@ -209,6 +209,8 @@ class RestaurantSourceTests(unittest.TestCase):
             for y, x, text in reversed(lines):
                 for idx, ch in enumerate(text):
                     visitor_text(ch, (1, 0, 0, 1, 0, 0), (1, 0, 0, 1, x + idx * 8, y), {}, 12)
+                if text == 'TISDAG':
+                    visitor_text('VECKANS LUNCH', (1, 0, 0, 1, 0, 0), (1, 0, 0, 1, x + 40, y), {}, 12)
 
         page.extract_text.side_effect = emit
         with patch('engine.delissimo.PdfReader', return_value=Mock(pages=[page])):

@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
@@ -83,6 +84,23 @@ def parse_menu(html, now):
             en.append('No lunch service')
         else:
             block = sections[day]
+            closed = block[:2] == ['JULSTÄNGT', 'CLOSED FOR CHRISTMAS']
+            only = re.fullmatch(r'LUNCH ENDAST (\w+) (\d{1,2})/(\d{1,2})', block[0], re.I) if block else None
+            if only:
+                open_day = next((i for i in expected if _DAYS_SV[i].casefold() == only[1].casefold()), None)
+                if open_day is None or sections[open_day] is not block:
+                    raise ValueError('Dagbeskedet motsäger lunchmenyn')
+                open_date = date.fromisocalendar(year, current_week, open_day + 1)
+                if ((open_date.day, open_date.month) != (int(only[2]), int(only[3]))
+                        or len(block) < 3 or block[1].casefold() != 'julstängt resten av veckan'
+                        or not block[2].upper().startswith('LUNCH ON ')):
+                    raise ValueError('Otydligt datum eller stängningsbesked')
+                closed = day != open_day
+                block = block[3:]
+            if closed:
+                swedish.append(f'{sv_day}\nJulstängt')
+                english.append(f'{en_day}\nClosed for Christmas')
+                continue
             if not block or len(block) % 3:
                 raise ValueError(f'Ofullständig rättslista för {sv_day.lower()}')
             for index in range(0, len(block), 3):
