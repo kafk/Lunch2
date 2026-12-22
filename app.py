@@ -78,7 +78,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '4.06'
+VERSION = '4.07'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3105,7 +3105,7 @@ def _scrape_url_raw(url, name, lang='sv'):
             result = dict(name=name, url=url, source='Albatross Golfkrog', menu_source_url=ALBATROSS_LUNCH,
                           scraped_at=now.strftime('%Y-%m-%d %H:%M'))
             try:
-                menu = extract_albatross_menu(response.text, now.isocalendar().week)
+                menu = extract_albatross_menu(response.text, now)
             except ValueError as error:
                 return dict(result, success=False, menu='', error=str(error))
             return dict(result, success=True, menu=menu, menu_year=now.isocalendar().year,

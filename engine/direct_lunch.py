@@ -69,8 +69,9 @@ def extract_made_in_china(soup):
     return '\n\n'.join(sections), dishes
 
 
-def extract_albatross_menu(html, week):
+def extract_albatross_menu(html, now):
     """Read the krog's weekly lunch column, not the golf club's navigation."""
+    week = now.isocalendar().week
     soup = BeautifulSoup(html, 'lxml')
     heading = next((h for h in soup.select('.lunch-menu h1, .lunch-menu h2, .lunch-menu h3')
                     if re.fullmatch(rf'Lunchmeny\s+v(?:ecka)?\.?\s*{week}', h.get_text(' ', strip=True), re.I)), None)
@@ -99,7 +100,12 @@ def extract_albatross_menu(html, week):
     if tuple(days) != _DAYS or not any(days.values()):
         raise ValueError('Albatross: veckomenyn saknar dagar eller rätter')
     menu = '\n\n'.join('\n'.join([day, *(dishes or ['Ingen lunchmeny publicerad'])]) for day, dishes in days.items())
-    return menu + ('\n\nJulbord: ' + ' '.join(notes) if notes else '')
+    note = ' '.join(notes)
+    # The booking block can list earlier December sittings independently of this week's dishes.
+    dates = re.match(r'^((?:\d{1,2}[ea]?\s*(?:,|samt|och)\s*)*\d{1,2}[ea]?)\s+december\s*[.:]', note, re.I)
+    if dates and now.month == 12 and max(map(int, re.findall(r'\d+', dates[1]))) < now.day:
+        return menu
+    return menu + ('\n\nJulbord: ' + note if note else '')
 
 
 def extract_malins_menu(html, now):

@@ -55,11 +55,11 @@ class DirectLunchTests(unittest.TestCase):
         html = ('<nav>Klubben</nav><div class="lunch-menu"><h2>Lunchmeny v 51</h2>'
                 + ''.join(f'<p><strong> {d} </strong></p><p>Julbord 299:--</p>' for d in days)
                 + '<p><strong>JULBORD</strong></p><p>Förboka gärna</p></div>')
-        self.assertEqual(extract_albatross_menu(html, 51),
+        self.assertEqual(extract_albatross_menu(html, datetime(2026, 12, 15)),
                          '\n\n'.join(d + '\nJulbord 299:-' for d in days) + '\n\nJulbord: Förboka gärna')
         for invalid in [html.replace('v 51', 'v 50'), html.replace('Fredag', 'Torsdag'), '<nav>Klubben</nav>']:
             with self.assertRaises(ValueError):
-                extract_albatross_menu(invalid, 51)
+                extract_albatross_menu(invalid, datetime(2026, 12, 15))
 
     def test_malins_extracts_the_current_week_without_page_footer(self):
         html = (
@@ -120,7 +120,12 @@ class DirectLunchTests(unittest.TestCase):
         html = ('<div class="lunch-menu"><h2>Lunchmeny v 52</h2>'
                 '<p>Måndag</p><p>Julbord 299:-</p><p>Tisdag</p><p>Julbord 299:-</p>'
                 '<p>Onsdag</p><p>Torsdag</p><p>Fredag</p><p>JULBORD</p><p>Förbokning</p></div>')
-        self.assertIn('Fredag\nIngen lunchmeny publicerad\n\nJulbord: Förbokning', extract_albatross_menu(html, 52))
+        self.assertIn('Fredag\nIngen lunchmeny publicerad\n\nJulbord: Förbokning', extract_albatross_menu(html, now))
+        dated = html.replace('Förbokning', '16e, 17e, 18e samt 21e december. Förbokning')
+        self.assertIn('21e december', extract_albatross_menu(dated, now - timedelta(days=1)))
+        after = extract_albatross_menu(dated, now)
+        self.assertNotIn('Förbokning', after)
+        self.assertIn('Tisdag\nJulbord 299:-', after)
         html = '<div class="h24_collection"><h2>Lunch v 52</h2><p>Vi har nu stängt för julledigheter och öppnar åter den 12/1.</p></div>'
         self.assertIn('öppnar åter den 12/1', extract_malins_menu(html, now))
         with self.assertRaises(ValueError):
