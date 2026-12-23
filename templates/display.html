@@ -22,11 +22,10 @@
         </div>
     </div>
     <div class="header-right">
-        <div class="lang-switcher" role="group" aria-label="Välj språk / Select language">
-            <button class="lang-btn active" id="langSvBtn" onclick="setLanguage('sv')" title="Svenska">🇸🇪 SWE</button>
-            <span class="lang-sep">|</span>
-            <button class="lang-btn" id="langEnBtn" onclick="setLanguage('en')" title="English">🇬🇧 ENG</button>
-        </div>
+        <select class="lang-switcher" id="languageSelect" aria-label="Välj språk" onchange="setLanguage(this.value)">
+            <option value="sv" lang="sv" aria-label="Svenska">SE</option>
+            <option value="en" lang="en" aria-label="English">EN</option>
+        </select>
         <span class="date-time" id="currentDateTime"></span>
         <button class="btn" id="refreshBtn" onclick="loadMenus(true)" style="display:none">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -236,22 +235,14 @@
     }
 
     .lang-switcher {
-        display: inline-flex;
-        align-items: center;
-        width: 140px;
-        min-width: 140px;
-        max-width: 140px;
-        justify-content: center;
-        box-sizing: border-box;
-    }
-
-    .lang-btn {
-        width: 60px;
-        min-width: 60px;
-        max-width: 60px;
-        text-align: center;
-        justify-content: center;
-        box-sizing: border-box;
+        width: auto;
+        padding: 5px 6px;
+        background: var(--bg-paper);
+        border: 1px solid var(--paper-border);
+        border-radius: 8px;
+        color: var(--ink-dark);
+        font: 600 13px var(--font-body);
+        cursor: pointer;
     }
 
     .date-time {
@@ -355,9 +346,6 @@
         .gazette-wrapper .header-add-link { grid-column: 1; align-self: center; justify-self: start; }
         .gazette-wrapper .header-right { display: contents; }
         .gazette-wrapper .lang-switcher { grid-column: 2; grid-row: 2; align-self: center; justify-self: end; }
-        .gazette-wrapper .lang-btn { padding: 6px; font-size: 11px; }
-        .gazette-wrapper .lang-switcher,
-        .gazette-wrapper .lang-btn { width: auto; min-width: 0; max-width: none; white-space: nowrap; }
         .gazette-wrapper .date-time { grid-column: 1 / -1; min-width: 0; text-align: left; white-space: normal; font-size: 11px; }
         .view-bar-card { order: -1; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--paper-border); border-radius: 0; background: transparent; box-shadow: none; gap: 6px; }
         .view-bar-card .view-toggle { order: 1; font-size: 12px; color: var(--ink-muted); }
@@ -1324,12 +1312,9 @@
         restaurantSearch.placeholder = t.search;
         restaurantSearch.setAttribute('aria-label', t.search);
 
-        const svBtn = document.getElementById('langSvBtn');
-        const enBtn = document.getElementById('langEnBtn');
-        if (svBtn && enBtn) {
-            svBtn.classList.toggle('active', currentLang === 'sv');
-            enBtn.classList.toggle('active', currentLang === 'en');
-        }
+        const languageSelect = document.getElementById('languageSelect');
+        languageSelect.value = currentLang;
+        languageSelect.setAttribute('aria-label', currentLang === 'en' ? 'Select language' : 'Välj språk');
 
         const title = document.getElementById('headerTitle');
         if (title) title.textContent = t.headerTitle;
