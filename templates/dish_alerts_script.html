@@ -2,6 +2,7 @@
 const dishEl = id => document.getElementById(id);
 let watchedTerms, watchedCategories, watchPattern;
 let lastDishInputs = [], matchingRestaurants = new Set();
+let onlyWatchMatches = false;
 function loadWatches() {
     watchedTerms = readWatches(dishKey);
     watchedCategories = new Set(readWatches(categoryKey));
@@ -45,7 +46,7 @@ function updateDishAlerts() {
     const day = menuWeekday();
     const monday = new Date(Date.parse(date+'T12:00:00Z')-(day-1)*86400000).toISOString().slice(0,10);
     const enabled = new Set(allUrls.filter(u=>u.enabled !== false).map(u=>u.name));
-    const hits = new Set(), results = document.createDocumentFragment();
+    const hits = new Set();
     const watching = watchedTerms.length || watchedCategories.size;
     if (watching && day >= 1 && day <= 5) {
         const template = document.createElement('template');
@@ -56,29 +57,14 @@ function updateDishAlerts() {
             if (fetched !== date && m.menu_date !== date &&
                 !/^\s*(?:dagens [^\n]+? )?(?:måndag|tisdag|onsdag|torsdag|fredag|monday|tuesday|wednesday|thursday|friday)\b/im.test(text)) continue;
             template.innerHTML = formatMenuContent(text,'today',m.name,m.lunch_dishes);
-            const dishes = [...template.content.querySelectorAll('.lunch-dish')].filter(markDish);
-            if (!dishes.length) continue;
-            hits.add(m.name);
-            const section = document.createElement('section'), heading = document.createElement('h3');
-            heading.textContent = m.name;
-            section.append(heading,...dishes); results.append(section);
+            if ([...template.content.querySelectorAll('.lunch-dish')].some(markDish)) hits.add(m.name);
         }
     }
     const badge = dishEl('dishBadge');
     badge.hidden = !hits.size; badge.textContent = String(hits.size);
-    const title = en ? 'Today’s lunch alerts' : 'Dagens lunchnotiser';
+    const title = en ? 'Filter by today’s lunch alerts' : 'Filtrera på dagens lunchnotiser';
     const label = `${title}: ${hits.size}`;
     dishEl('dishBell').setAttribute('aria-label',label); dishEl('dishBell').title = label;
-    dishEl('dishTitle').textContent = title;
-    dishEl('dishClose').setAttribute('aria-label',en ? 'Close' : 'Stäng');
-    for (const a of document.querySelectorAll('[data-watch-profile]')) {
-        a.textContent = en ? 'My profile' : 'Min profil';
-        a.href = "{{ url_for('watch_profile') }}" + (en ? '?lang=en' : '');
-    }
-    dishEl('dishResults').replaceChildren(results);
-    if (!hits.size) dishEl('dishResults').textContent = watching
-        ? (en ? 'No matching dishes today.' : 'Inga matchande rätter idag.')
-        : (en ? 'Choose dishes or categories in your profile.' : 'Välj rätter eller kategorier att bevaka i din profil.');
     matchingRestaurants = hits; lastDishInputs = inputs;
 }
 function highlightWatchCards() {
@@ -88,7 +74,16 @@ function highlightWatchCards() {
         card?.querySelectorAll('.lunch-dish').forEach(markDish);
     }
 }
-dishEl('dishBell').onclick = () => { updateDishAlerts(); dishEl('dishDialog').showModal(); };
+function setWatchFilter(active) {
+    onlyWatchMatches = active;
+    dishEl('dishBell').setAttribute('aria-pressed', String(active));
+    dishEl('dishBell').classList.toggle('active', active);
+}
+dishEl('dishBell').onclick = () => {
+    setWatchFilter(!onlyWatchMatches);
+    if (onlyWatchMatches) setDisplayView('today');
+    else renderViews();
+};
 loadWatches();
 window.addEventListener('storage',e => {
     if ([dishKey,categoryKey,null].includes(e.key)) { loadWatches(); renderViews(); }

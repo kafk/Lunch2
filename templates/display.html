@@ -49,7 +49,7 @@
             <span id="favFilterText">Favoriter</span>
             <span class="fav-count-pill" id="favCountPill">0</span>
         </button>
-        <button id="dishBell" type="button" class="dish-bell" aria-haspopup="dialog" aria-controls="dishDialog" aria-label="Rättbevakningar">
+        <button id="dishBell" type="button" class="dish-bell" aria-pressed="false" aria-controls="menuGrid" aria-label="Visa dagens bevakningsträffar">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v4l-2 3v1h18v-1l-2-3v-4a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2Zm-3 19a3 3 0 0 0 6 0Z"/></svg>
             <span id="dishBadge" hidden></span>
             <span class="mobile-nav-label" id="mobileAlertsLabel">Notiser</span>
@@ -1475,6 +1475,7 @@
     {% include 'menu_days.js' %}
 
     function setDisplayView(mode) {
+        if (mode === 'week') setWatchFilter(false);
         displayView = mode;
         const todayBtn = document.getElementById('disp-btn-today');
         const weekBtn = document.getElementById('disp-btn-week');
@@ -1516,6 +1517,7 @@
         const visibleUrls = allUrls.filter(urlEntry => {
             // 1. Admin toggle precedence: if disabled in admin, NEVER show!
             if (urlEntry.enabled === false) return false;
+            if (onlyWatchMatches && !matchingRestaurants.has(urlEntry.name)) return false;
             // 2. Favorites filter: if active, must be in favorites
             if (onlyFavorites && !isFavorite(urlEntry.name)) return false;
             const name = normalizeSearch(restaurantTitle(urlEntry.name));
@@ -1541,7 +1543,7 @@
 
     function renderViews() {
         updateDishAlerts();
-        if (menuGrid.hasAttribute('data-initial-menus') && loadingPlaceholders) return;
+        if (!onlyWatchMatches && menuGrid.hasAttribute('data-initial-menus') && loadingPlaceholders) return;
         const menusByName = new Map(allMenus.map(menu => [menu.name, menu]));
         const urls = getVisibleUrls(menusByName);
         const menus = urls.map(u => menusByName.get(u.name)).filter(Boolean);
@@ -1557,8 +1559,10 @@
         if (allUrls.length > 0 && menus.length === 0) {
             const searching = Boolean(restaurantSearch.value.trim());
             const isFavEmpty = onlyFavorites;
-            const emptyTitle = searching ? t.noMatches : isFavEmpty ? t.emptyFavTitle : t.noMenu;
-            const emptyDesc = !searching && isFavEmpty ? t.emptyFavDesc : '';
+            const noWatchHits = onlyWatchMatches && !matchingRestaurants.size;
+            const en = currentLang === 'en';
+            const emptyTitle = noWatchHits ? (en ? 'No matching dishes today.' : 'Inga matchande rätter idag.') : searching ? t.noMatches : isFavEmpty ? t.emptyFavTitle : t.noMenu;
+            const emptyDesc = noWatchHits ? (en ? 'Manage alerts in your profile or press the bell again to show all lunches.' : 'Ändra dina bevakningar i Profil eller tryck på klockan igen för att visa alla luncher.') : !searching && isFavEmpty ? t.emptyFavDesc : '';
             const emptyCardHtml = `
                 <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: var(--bg-paper); border: 1.5px dashed var(--paper-border); border-radius: 12px; margin: 10px 0;">
                     <div aria-hidden="true" style="font-size: 32px; margin-bottom: 8px;">${searching ? '🔎' : '🍽️'}</div>
