@@ -42,16 +42,16 @@
 <div class="card view-bar-card" style="margin-bottom: 20px;">
     <div class="view-toggle">
         <!-- Favorite Filter Toggle -->
-        <button class="fav-filter-btn" id="favFilterBtn" onclick="toggleFavoritesFilter()" title="Visa endast favoriter">
+        <button class="lunch-filter-btn" id="favFilterBtn" aria-pressed="false" onclick="toggleFavoritesFilter()" title="Visa endast favoriter">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
             </svg>
             <span id="favFilterText">Favoriter</span>
             <span class="fav-count-pill" id="favCountPill">0</span>
         </button>
-        <button id="dishBell" type="button" class="dish-bell" aria-pressed="false" aria-controls="menuGrid" aria-label="Visa dagens bevakningsträffar">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v4l-2 3v1h18v-1l-2-3v-4a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2Zm-3 19a3 3 0 0 0 6 0Z"/></svg>
-            <span id="dishBadge" hidden></span>
+        <button id="dishBell" type="button" class="lunch-filter-btn dish-bell" aria-pressed="false" aria-controls="menuGrid" aria-label="Visa dagens bevakningsträffar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v4l-2 3v1h18v-1l-2-3v-4a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2Zm-3 19a3 3 0 0 0 6 0Z"/></svg>
+            <span class="fav-count-pill" id="dishBadge" hidden></span>
             <span class="mobile-nav-label" id="mobileAlertsLabel">Notiser</span>
         </button>
         <span id="restaurantCount" role="status">{{ initial_cards|default([])|length }} restauranger</span>
@@ -386,7 +386,7 @@
         .mobile-lunch-nav .mobile-nav-label { display: inline; }
         .mobile-lunch-nav .day-toggle-btn::before { content: '☀'; font-size: 18px; line-height: 18px; }
         .mobile-lunch-nav #disp-btn-week::before { content: '▦'; }
-        .mobile-lunch-nav #favCountPill { position: absolute; top: 0; right: 3px; min-width: 0; padding: 0 3px; font-size: 10px; }
+        .mobile-lunch-nav .fav-count-pill { position: absolute; top: 0; right: 3px; min-width: 0; padding: 0 3px; font-size: 10px; }
         .mobile-lunch-nav #favCountPill[data-empty] { display: none; }
     }
 
@@ -397,7 +397,7 @@
         align-items: center;
     }
 
-    .fav-filter-btn {
+    .lunch-filter-btn {
         padding: 8px 12px;
         min-width: 130px;
         justify-content: center;
@@ -417,18 +417,17 @@
         box-sizing: border-box;
     }
 
-    .fav-filter-btn:focus,
-    .fav-filter-btn:focus-visible {
-        outline: none;
-        box-shadow: var(--shadow-subtle);
+    .lunch-filter-btn:focus-visible {
+        outline: 2px solid var(--bistro-green);
+        outline-offset: 2px;
     }
 
-    .fav-filter-btn:hover {
+    .lunch-filter-btn:hover {
         border-color: #b8ac95;
         color: var(--ink-black);
     }
 
-    .fav-filter-btn.active {
+    .lunch-filter-btn.active {
         background: #ffffff;
         color: var(--ink-black);
         border-color: #b8ac95;
@@ -436,7 +435,7 @@
         box-shadow: var(--shadow-subtle);
     }
 
-    .fav-filter-btn.active svg {
+    .lunch-filter-btn.active svg {
         fill: #c23829;
         stroke: #c23829;
     }
@@ -451,7 +450,7 @@
         margin-left: 2px;
     }
 
-    .fav-filter-btn.active .fav-count-pill {
+    .lunch-filter-btn.active .fav-count-pill {
         background: #c23829;
         color: #ffffff;
     }
@@ -1421,7 +1420,10 @@
     function toggleFavoritesFilter() {
         onlyFavorites = !onlyFavorites;
         const btn = document.getElementById('favFilterBtn');
-        if (btn) btn.classList.toggle('active', onlyFavorites);
+        if (btn) {
+            btn.classList.toggle('active', onlyFavorites);
+            btn.setAttribute('aria-pressed', String(onlyFavorites));
+        }
         renderViews();
     }
 
