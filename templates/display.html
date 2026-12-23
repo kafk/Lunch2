@@ -375,7 +375,7 @@
         .day-week-toggle-container { align-self: stretch; }
         .day-week-toggle-container .day-toggle-btn { flex: 1; width: auto; max-width: none; min-height: 38px; align-items: center; }
         .sidebar:has(.mobile-lunch-nav) { height: calc(60px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom); }
-        .sidebar .mobile-lunch-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+        .sidebar .mobile-lunch-nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
         .sidebar .mobile-lunch-nav > :is(a,button) {
             position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 3px; width: 100%; min-width: 0; max-width: none; height: 48px; margin: 0; padding: 3px 0;
@@ -1345,6 +1345,9 @@
         });
 
         const suggestion = document.getElementById('suggestRestaurantLink');
+        const profile = document.getElementById('profileNav');
+        profile.querySelector('span').textContent = currentLang === 'en' ? 'Profile' : 'Profil';
+        profile.href = "{{ url_for('watch_profile') }}" + (currentLang === 'en' ? '?lang=en' : '');
         document.getElementById('suggestRestaurantText').textContent = t.suggestRestaurant;
         suggestion.href = "{{ url_for('suggest_restaurant') }}" + (currentLang === 'en' ? '?lang=en' : '');
 
@@ -1467,7 +1470,8 @@
         }
     }
 
-    const menuWeekday = () => new Date().getDay();
+    const stockholmDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'});
+    const menuWeekday = () => new Date(stockholmDate.format(new Date())+'T12:00:00Z').getUTCDay();
     {% include 'menu_days.js' %}
 
     function setDisplayView(mode) {
@@ -1518,7 +1522,8 @@
             const remaining = terms.filter(term => !name.includes(term));
             if (!remaining.length) return true;
             const menu = menusByName.get(urlEntry.name);
-            return menu?.success && searchableDishes(menu, key).some(row => remaining.every(term => row.includes(term)));
+            return menu?.success && searchableDishes(menu, key).some(row =>
+                remaining.every(term => row.includes(term)));
         });
 
         // Placera favoriter överst bland korten, med den senast tillagda favoriten först
@@ -1544,6 +1549,7 @@
         restaurantCount.textContent = t.restaurantCount(loadingPlaceholders ? urls.length : menus.length);
         if (loadingPlaceholders && urls.length) {
             menuGrid.innerHTML = urls.map(u => cardHtml(u, menusByName.get(u.name))).join('');
+            highlightWatchCards();
             return;
         }
         const menuText = m => displayView === 'today' ? extractToday(menuRawText(m), m.name) : menuRawText(m);
@@ -1578,6 +1584,7 @@
                     return '';
                 }
             }).join('');
+            highlightWatchCards();
         }
 
         menuList.innerHTML = menus.map(menu => {

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% set en = lang == 'en' %}
+{% set heading = 'My profile' if en else 'Min profil' %}
+{% block title %}{{ heading }} – Lunchdejt{% endblock %}
+{% block styles %}
+<style>
+    .watch-profile { width:min(100%,44rem); margin:clamp(.5rem,3vw,2.5rem) auto; display:grid; gap:1rem; }
+    .watch-profile header { padding-bottom:1rem; border-bottom:2px solid var(--bistro-green); }
+    .watch-profile h1 { font:700 clamp(2rem,5vw,3rem)/1.15 var(--font-heading); color:var(--bistro-green); }
+    .watch-profile p { color:var(--ink-muted); line-height:1.6; }
+    .watch-profile header p { margin-top:.55rem; max-width:60ch; }
+    #watchForm label { display:block; margin:1rem 0 .45rem; font-weight:600; }
+    .watch-entry { display:flex; flex-wrap:wrap; gap:.5rem; }
+    #categorySuggestions:not([hidden]) { display:grid; margin-top:.4rem; max-height:12rem; overflow:auto; border:1px solid var(--paper-border); border-radius:8px; background:var(--bg-paper); }
+    #categorySuggestions button { font:inherit; text-align:left; padding:.5rem .75rem; background:transparent; color:var(--ink-dark); border:0; cursor:pointer; }
+    #categorySuggestions button:is(:hover,:focus-visible) { background:var(--bistro-green-light); }
+    #watchInput { flex:1 1 15rem; min-width:0; padding:.75rem; border:1px solid var(--paper-border); border-radius:8px; color:var(--ink-black); font:inherit; }
+    .watch-entry button { background:var(--bistro-green); color:white; justify-content:center; }
+    .watch-entry button:hover { background:var(--ink-dark); color:white; }
+    .watch-profile :is(input,button,a):focus-visible { outline:2px solid var(--bistro-green); outline-offset:2px; }
+    .watch-type { padding:.2rem .6rem; border-radius:1rem; font-size:.75rem; font-weight:600; background:#faecd0; color:#67491d; }
+    .watch-type.category { background:var(--bistro-green-light); color:var(--bistro-green); }
+    #watchTerms { list-style:none; }
+    #watchTerms li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.25rem 1rem; padding:.75rem 0; border-bottom:1px solid var(--paper-border); overflow-wrap:anywhere; }
+    #watchTerms .watch-type { grid-column:1; justify-self:start; }
+    #watchTerms button { grid-column:2; grid-row:1 / 3; }
+    #watchStatus:not(:empty) { margin-top:.75rem; }
+    .watch-empty { margin-top:1rem; padding:1rem; background:var(--bistro-green-light); border-radius:8px; }
+    .watch-back { justify-self:start; color:var(--bistro-green); font-weight:600; }
+    @media (max-width:440px) { .watch-entry > * { flex-basis:100%; } }
+</style>
+{% endblock %}
+{% block content %}
+<section class="watch-profile" lang="{{ lang }}">
+    <header>
+    <h1>{{ heading }}</h1>
+    <p>{{ 'Watch for your favourite lunches. The bell shows where they’re served today.' if en else 'Bevaka dina lunchfavoriter. Klockan visar var de serveras idag.' }}</p>
+    </header>
+    <form id="watchForm" class="card">
+        <h2 class="card-title">{{ 'New alert' if en else 'Ny bevakning' }}</h2>
+        <label for="watchInput">{{ 'Category, dish or ingredient' if en else 'Kategori, rätt eller ingrediens' }}</label>
+        <div class="watch-entry">
+        <input id="watchInput" type="text" autocomplete="off" aria-controls="categorySuggestions" required maxlength="80" placeholder="{{ 'E.g. meat or entrecôte' if en else 'T.ex. kött eller entrecôte' }}">
+        <button class="btn">{{ 'Watch' if en else 'Bevaka' }}</button>
+        </div>
+        <div id="categorySuggestions" role="group" aria-label="{{ 'Suggested categories' if en else 'Föreslagna kategorier' }}" hidden></div>
+        <p id="watchStatus" role="status"></p>
+    </form>
+    <section class="card">
+    <h2 class="card-title">{{ 'Saved alerts' if en else 'Sparade bevakningar' }}</h2>
+    <p>{{ 'Your choices are saved in this browser.' if en else 'Dina val sparas i den här webbläsaren.' }}</p>
+    <ul id="watchTerms"></ul>
+    <p class="watch-empty" id="watchEmpty">{{ 'No saved alerts yet.' if en else 'Inga sparade bevakningar ännu.' }}</p>
+    </section>
+    <a class="watch-back" href="{{ url_for('display') }}">← {{ 'Back to lunch menus' if en else 'Tillbaka till lunchöversikten' }}</a>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+{% include 'dish_categories.js' %}
+{% include 'dish_preferences.js' %}
+const en = {{ en|tojson }};
+const termsList = document.getElementById('watchTerms'), input = document.getElementById('watchInput');
+const statusLine = document.getElementById('watchStatus');
+const suggestions = document.getElementById('categorySuggestions');
+function closeSuggestions() { suggestions.hidden = true; }
+input.addEventListener('input', () => {
+    const query = dishNorm(input.value), saved = readWatches(categoryKey);
+    const matches = query ? dishTagNames.filter(pair =>
+        !saved.includes(pair[0]) && dishNorm(pair[en ? 1 : 0]).includes(query)) : [];
+    suggestions.replaceChildren(...matches.map(pair => {
+        const button = document.createElement('button');
+        button.type = 'button'; button.textContent = pair[en ? 1 : 0];
+        button.onclick = () => { input.value = button.textContent; closeSuggestions(); input.focus(); };
+        return button;
+    }));
+    suggestions.hidden = !matches.length;
+});
+document.getElementById('watchForm').addEventListener('keydown', e => {
+    if (suggestions.hidden) return;
+    if (e.key === 'Escape') { closeSuggestions(); input.focus(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const buttons = [...suggestions.children], index = buttons.indexOf(e.target);
+        if (e.target !== input && index < 0) return;
+        e.preventDefault();
+        const next = index < 0 ? (e.key === 'ArrowDown' ? 0 : buttons.length-1)
+            : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next].focus();
+    }
+});
+document.getElementById('watchForm').addEventListener('focusout', e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) closeSuggestions();
+});
+function saveWatches(key, next) {
+    try { localStorage.setItem(key, JSON.stringify(next)); }
+    catch (error) {
+        statusLine.textContent = en ? 'Could not save in this browser.' : 'Kunde inte spara i den här webbläsaren.';
+        return false;
+    }
+    statusLine.textContent = en ? 'Saved.' : 'Sparat.';
+    return true;
+}
+function showTerms() {
+    termsList.replaceChildren(...[categoryKey,dishKey].flatMap(key => readWatches(key).map(term => {
+        const category = key === categoryKey;
+        const name = category && en ? dishTagNames.find(([sv]) => sv === term)?.[1] || term : term;
+        const li = document.createElement('li'), remove = document.createElement('button'), badge = document.createElement('span');
+        badge.className = category ? 'watch-type category' : 'watch-type';
+        badge.textContent = category ? (en ? 'Category' : 'Kategori') : (en ? 'Dish / ingredient' : 'Rätt / ingrediens');
+        remove.textContent = en ? 'Remove' : 'Ta bort';
+        remove.className = 'btn btn-sm';
+        remove.setAttribute('aria-label', `${remove.textContent}: ${name} (${badge.textContent})`);
+        remove.onclick = () => {
+            if (saveWatches(key, readWatches(key).filter(t => t !== term))) { showTerms(); input.focus(); }
+        };
+        const title = document.createElement('strong');
+        title.textContent = name;
+        li.append(title, badge, remove);
+        return li;
+    })));
+    document.getElementById('watchEmpty').hidden = !!termsList.childElementCount;
+}
+document.getElementById('watchForm').onsubmit = e => {
+    e.preventDefault();
+    closeSuggestions();
+    const value = input.value.trim();
+    if (!value) { input.value=''; input.reportValidity(); return; }
+    const category = canonicalDishTag(value), key = category ? categoryKey : dishKey;
+    const term = category || value, terms = readWatches(key);
+    if (terms.some(t => dishNorm(t) === dishNorm(term))) {
+        statusLine.textContent = en ? 'Already on your watch list.' : 'Finns redan bland dina bevakningar.';
+    } else if (saveWatches(key, [...terms,term])) { input.value=''; showTerms(); }
+    input.focus();
+};
+showTerms();
+window.addEventListener('pageshow', showTerms);
+window.addEventListener('storage', showTerms);
+</script>
+{% endblock %}

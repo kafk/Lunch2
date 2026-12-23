@@ -78,7 +78,7 @@ app.secret_key = os.environ.get('SECRET_KEY', 'lunch-monitor-secret-key-2026')
 
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '0126')
 
-VERSION = '4.07'
+VERSION = '4.08'
 BUILD_ID = os.environ.get('VERCEL_GIT_COMMIT_SHA') or VERSION
 app.jinja_env.globals['build_id'] = BUILD_ID
 URLS_FILE = 'urls.json'
@@ -3510,6 +3510,12 @@ def area_page(slug):
 def demo():
     """Scrape Lab utan adminlösenord."""
     return render_template('demo.html', version=VERSION)
+
+
+@app.get('/profil')
+def watch_profile():
+    lang = 'en' if request.args.get('lang') == 'en' else 'sv'
+    return render_template('watch_profile.html', version=VERSION, lang=lang)
 
 
 @app.route('/tipsa', methods=['GET', 'POST'])

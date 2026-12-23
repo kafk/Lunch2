@@ -159,6 +159,8 @@
             color: var(--bistro-green);
         }
 
+        .sidebar-link.profile-link { flex-direction:column; gap:2px; font-size:11px; }
+
         .sidebar-bottom {
             margin-top: auto;
         }
@@ -1308,6 +1310,10 @@
                     <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
                     <polyline points="9,22 9,12 15,12 15,22"/>
                 </svg>
+            </a>
+            <a id="profileNav" class="sidebar-link profile-link{% if request.endpoint == 'watch_profile' %} active{% endif %}" href="{{ url_for('watch_profile', lang='en') if lang == 'en' else url_for('watch_profile') }}"{% if request.endpoint == 'watch_profile' %} aria-current="page"{% endif %}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <span>{{ 'Profile' if lang == 'en' else 'Profil' }}</span>
             </a>
         </div>
         <div class="sidebar-bottom">
